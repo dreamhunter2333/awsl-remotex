@@ -24,7 +24,6 @@ it("uses the login JWT for API and tunnel requests and clears it on logout", asy
   await api.logout()
   await api.authStatus()
 
-  for (const [, options] of fetch.mock.calls) expect(options?.credentials).toBe("omit")
   for (const [, options] of fetch.mock.calls.slice(1, 4)) {
     expect(new Headers(options?.headers).get("Authorization")).toBe("Bearer login.jwt")
   }

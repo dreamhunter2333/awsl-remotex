@@ -7,6 +7,21 @@ app.remotex.test {
 	reverse_proxy app:8080
 }
 
+access.remotex.test {
+	tls internal
+	handle /cdn-cgi/access/authorized {
+		header Set-Cookie "CF_Authorization=fixture-access; Path=/; HttpOnly; Secure; SameSite=Lax"
+		redir * / 302
+	}
+	@authorized header_regexp Cookie "(^|; *)CF_Authorization=fixture-access(;|$)"
+	handle @authorized {
+		reverse_proxy app:8080
+	}
+	handle {
+		redir https://auth.remotex.test/fixture-access-login 302
+	}
+}
+
 oidc.remotex.test {
 	tls internal
 	reverse_proxy oidc-app:8080
@@ -14,5 +29,6 @@ oidc.remotex.test {
 
 auth.remotex.test {
 	tls internal
+	redir /fixture-access-login https://access.remotex.test/cdn-cgi/access/authorized 302
 	reverse_proxy tinyauth:3000
 }

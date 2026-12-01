@@ -246,7 +246,6 @@ export default function App() {
         <a
           href="https://github.com/dreamhunter2333/awsl-remotex"
           target="_blank"
-          rel="noreferrer"
           aria-label={`Awsl RemoteX ${__APP_VERSION__} · GitHub`}
           title="GitHub"
           className="inline-flex size-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 font-mono text-[10px] font-medium tabular-nums text-[var(--muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:h-7 sm:w-auto"

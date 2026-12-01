@@ -2,6 +2,10 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.32 - 2026-12-01
+
+- Fix API and Guacamole requests behind Cloudflare Access by allowing the browser to send the same-origin Access cookie alongside RemoteX's Bearer JWT.
+
 ## v0.2.31 - 2026-11-24
 
 - Show the Audio button for connected RDP sessions. Playback starts muted, and users can toggle it without reconnecting.

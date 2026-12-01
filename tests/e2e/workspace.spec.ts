@@ -41,9 +41,11 @@ async function createAsset(request: APIRequestContext, headers: Record<string, s
   return asset.id as string
 }
 
-async function signIn(page: Page) {
-  await page.goto("/")
-  await page.getByLabel("Username").fill(login.username)
+async function signIn(page: Page, url = "/") {
+  await page.goto(url)
+  const username = page.getByLabel("Username")
+  await expect(username).toBeVisible()
+  await username.fill(login.username)
   await page.getByLabel("Password", { exact: true }).fill(login.password)
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible()
@@ -114,6 +116,30 @@ test("password login, server-side revocation, and anonymous mode", async ({ page
     expect((await anonymous.post("/api/auth/tunnel")).status()).toBe(204)
   } finally {
     await anonymous.dispose()
+  }
+})
+
+test("Access proxy cookie reaches the API and Guacamole without replacing the RemoteX JWT", async ({ page, request }) => {
+  const app = "https://access.remotex.test"
+  const headers = await apiSession(request)
+  const asset = fixtureAsset("ssh")
+  const id = await createAsset(request, headers, asset)
+
+  try {
+    await signIn(page, app)
+    await expect(page).toHaveURL(`${app}/`)
+    const cookies = await page.context().cookies(app)
+    expect(cookies.map(({ name }) => name)).toEqual(["CF_Authorization"])
+    expect(await page.evaluate(() => sessionStorage.getItem("awsl-remotex.jwt")?.split(".").length)).toBe(3)
+
+    await assetButton(page, asset.name).dblclick()
+    await expectConnected(page, asset.name)
+
+    await page.getByRole("button", { name: "Sign out" }).click()
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
+    expect(await page.context().cookies(app)).toEqual(cookies)
+  } finally {
+    await request.delete(`/api/assets/${id}`, { headers })
   }
 })
 

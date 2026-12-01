@@ -78,7 +78,7 @@ export async function fetchWithSession(path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers)
   const token = globalThis.sessionStorage?.getItem(sessionKey)
   if (token) headers.set("Authorization", `Bearer ${token}`)
-  const response = await fetch(path, { ...init, headers, credentials: "omit" })
+  const response = await fetch(path, { ...init, headers })
   if (token && response.status === 401 && response.headers.get("WWW-Authenticate") === "Bearer" &&
     sessionStorage.getItem(sessionKey) === token) {
     expireSession()

@@ -60,6 +60,7 @@ services:
       default:
         aliases:
           - app.remotex.test
+          - access.remotex.test
           - oidc.remotex.test
           - auth.remotex.test
     healthcheck:

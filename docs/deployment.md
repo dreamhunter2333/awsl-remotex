@@ -210,6 +210,8 @@ http://awsl-remotex.default:80
 
 If the tunnel runs in a different namespace, use the full name `http://awsl-remotex.default.svc.cluster.local:80`.
 
+With Cloudflare Access, publish the web UI, API, and Guacamole under one HTTPS origin. The browser sends the Access cookie to Cloudflare, and RemoteX uses its own Bearer JWT for application login. / 启用 Cloudflare Access 时，通过同一个 HTTPS 源发布页面、API 和 Guacamole。浏览器向 Cloudflare 发送 Access Cookie，RemoteX 应用登录仍使用自己的 Bearer JWT。
+
 ### Tinyauth (OpenID Connect)
 
 Register a confidential client in [Tinyauth](https://tinyauth.app/docs/guides/oidc/) and allow the exact callback URL below. Add these variables to the RemoteX service environment. The repository's Compose file reads them from `.env`.
