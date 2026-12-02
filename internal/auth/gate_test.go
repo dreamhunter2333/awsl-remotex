@@ -15,7 +15,7 @@ func TestJWTAuthentication(t *testing.T) {
 	if !gate.CheckPassword("admin", "secret") || gate.CheckPassword("admin", "wrong") || gate.CheckPassword("other", "secret") {
 		t.Fatal("unexpected password validation")
 	}
-	token, err := gate.IssueSession("admin")
+	token, err := gate.IssueSession("admin", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestJWTAuthentication(t *testing.T) {
 
 func TestTunnelJWTIsScopedAndSingleUse(t *testing.T) {
 	gate := New("operator", "secret", false)
-	session, err := gate.IssueSession("operator")
+	session, err := gate.IssueSession("operator", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

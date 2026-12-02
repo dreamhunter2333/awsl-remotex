@@ -30,6 +30,9 @@ func (server *Server) authStatus(writer http.ResponseWriter, request *http.Reque
 	if !expires.IsZero() {
 		status["sessionExpiresInMs"] = max(0, time.Until(expires).Milliseconds())
 	}
+	if server.proxyJWT != nil && (server.proxyJWT.Present(request) || (server.oidc == nil && !server.auth.HasPassword())) {
+		status["proxyJWT"] = true
+	}
 	writeJSON(writer, http.StatusOK, status)
 }
 
@@ -54,7 +57,22 @@ func (server *Server) login(writer http.ResponseWriter, request *http.Request) {
 		writeError(writer, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
-	server.issueSession(writer, request, input.Username)
+	server.issueSession(writer, request, input.Username, time.Time{})
+}
+
+func (server *Server) loginProxyJWT(writer http.ResponseWriter, request *http.Request) {
+	if server.proxyJWT == nil {
+		writeError(writer, http.StatusNotFound, "proxy JWT login unavailable")
+		return
+	}
+	ctx, cancel := context.WithTimeout(request.Context(), 10*time.Second)
+	defer cancel()
+	token, err := server.proxyJWT.Verify(ctx, request)
+	if err != nil {
+		writeError(writer, http.StatusUnauthorized, "invalid or missing proxy JWT")
+		return
+	}
+	server.issueSession(writer, request, token.Subject, token.Expiry)
 }
 
 func (server *Server) startOIDC(writer http.ResponseWriter, request *http.Request) {
@@ -86,11 +104,11 @@ func (server *Server) exchangeOIDC(writer http.ResponseWriter, request *http.Req
 		writeError(writer, http.StatusUnauthorized, "OIDC authentication failed")
 		return
 	}
-	server.issueSession(writer, request, subject)
+	server.issueSession(writer, request, subject, time.Time{})
 }
 
-func (server *Server) issueSession(writer http.ResponseWriter, request *http.Request, subject string) {
-	token, err := server.auth.IssueSession(subject)
+func (server *Server) issueSession(writer http.ResponseWriter, request *http.Request, subject string, expiresAt time.Time) {
+	token, err := server.auth.IssueSession(subject, expiresAt)
 	if err != nil {
 		server.internalError(writer, request, err)
 		return

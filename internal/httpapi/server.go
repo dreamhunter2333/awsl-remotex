@@ -23,6 +23,7 @@ type Server struct {
 	guacd              *guacamole.Tester
 	auth               *auth.Gate
 	oidc               *auth.OIDC
+	proxyJWT           *auth.ProxyJWT
 	guacamoleUpstream  *url.URL
 	sessionIdleTimeout time.Duration
 }
@@ -35,6 +36,7 @@ type Config struct {
 	AuthUsername       string
 	AuthPassword       string
 	OIDC               *auth.OIDC
+	ProxyJWT           *auth.ProxyJWT
 	SessionIdleTimeout time.Duration
 }
 
@@ -49,8 +51,9 @@ func New(store *database.Store, logger *slog.Logger, config Config) (http.Handle
 		logger:             logger,
 		webDir:             config.WebDir,
 		guacd:              config.GuacdTester,
-		auth:               auth.New(config.AuthUsername, config.AuthPassword, config.OIDC != nil),
+		auth:               auth.New(config.AuthUsername, config.AuthPassword, config.OIDC != nil || config.ProxyJWT != nil),
 		oidc:               config.OIDC,
+		proxyJWT:           config.ProxyJWT,
 		guacamoleUpstream:  upstream,
 		sessionIdleTimeout: config.SessionIdleTimeout,
 	}
@@ -68,6 +71,7 @@ func New(store *database.Store, logger *slog.Logger, config Config) (http.Handle
 		router.Use(authRequest)
 		router.Get("/status", server.authStatus)
 		router.Post("/login", server.login)
+		router.Post("/session", server.loginProxyJWT)
 		router.Delete("/session", server.logout)
 		router.Post("/oidc/start", server.startOIDC)
 		router.Post("/oidc/exchange", server.exchangeOIDC)

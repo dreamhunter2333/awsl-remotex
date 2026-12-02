@@ -18,9 +18,9 @@ openssl rand -hex 32
 - `AUTH_PASSWORD`: a separate strong application login password / 独立的高强度应用登录密码。
 - `AUTH_USERNAME`: defaults to `admin` / 默认登录账号为 `admin`。
 
-`GUACAMOLE_JSON_SECRET` must be identical in RemoteX and Guacamole. Preserve `CREDENTIAL_KEY` for the lifetime of the SQLite database. Leaving both `AUTH_PASSWORD` and the OIDC settings empty disables RemoteX authentication.
+`GUACAMOLE_JSON_SECRET` must be identical in RemoteX and Guacamole. Preserve `CREDENTIAL_KEY` for the lifetime of the SQLite database. RemoteX requires authentication when password login, OIDC, or proxy JWT login is configured.
 
-RemoteX 与 Guacamole 使用的 `GUACAMOLE_JSON_SECRET` 必须一致。继续使用原 SQLite 数据库时必须保留原 `CREDENTIAL_KEY`。同时留空 `AUTH_PASSWORD` 和 OIDC 配置会关闭 RemoteX 应用认证。
+RemoteX 与 Guacamole 使用的 `GUACAMOLE_JSON_SECRET` 必须一致。继续使用原 SQLite 数据库时必须保留原 `CREDENTIAL_KEY`。配置密码、OIDC 或代理 JWT 任一登录方式后，RemoteX 都会要求应用认证。
 
 Helm can generate and retain these values in a Kubernetes Secret. The examples still set an explicit login password so the installation never starts with an unknown application password. Helm 可以生成并复用这些 Secret；示例仍显式设置登录密码。
 
@@ -211,6 +211,20 @@ http://awsl-remotex.default:80
 If the tunnel runs in a different namespace, use the full name `http://awsl-remotex.default.svc.cluster.local:80`.
 
 With Cloudflare Access, publish the web UI, API, and Guacamole under one HTTPS origin. The browser sends the Access cookie to Cloudflare, and RemoteX uses its own Bearer JWT for application login. / 启用 Cloudflare Access 时，通过同一个 HTTPS 源发布页面、API 和 Guacamole。浏览器向 Cloudflare 发送 Access Cookie，RemoteX 应用登录仍使用自己的 Bearer JWT。
+
+### Signed proxy JWT / 签名代理 JWT
+
+Enable this mode explicitly on the RemoteX server. The example uses a Cloudflare Access Self-hosted application. Copy its Application Audience (AUD) Tag and use your Cloudflare team domain for the issuer and keys. / 在 RemoteX 服务端显式启用。以下以 Cloudflare Access Self-hosted 为例，Audience 填应用的 AUD Tag，签发方和公钥地址使用你的 Cloudflare Team 域名。
+
+```dotenv
+PROXY_JWT_AUTH_ENABLED=true
+PROXY_JWT_AUTH_HEADER=Cf-Access-Jwt-Assertion
+PROXY_JWT_AUTH_ISSUER=https://your-team.cloudflareaccess.com
+PROXY_JWT_AUTH_AUDIENCE=your-access-application-aud-tag
+PROXY_JWT_AUTH_JWKS_URL=https://your-team.cloudflareaccess.com/cdn-cgi/access/certs
+```
+
+RemoteX verifies the RS256 signature with the configured HTTPS JWKS and checks the issuer, audience, subject, expiry and any `nbf` claim before issuing its own Bearer JWT. It caches the keys and refetches them for new signing keys. The RemoteX session expires at the earlier of eight hours or the proxy JWT expiry. With Tinyauth OIDC configured on the same instance, requests without the proxy header can use OIDC. / RemoteX 用配置的 HTTPS JWKS 验证 RS256 签名，并校验签发方、受众、主体、过期时间和可选的 `nbf`，通过后签发自己的 Bearer JWT。后端缓存公钥，遇到新签名密钥时重新拉取。会话最多八小时，且不会超过代理 JWT 的有效期。同一实例也可以启用 Tinyauth OIDC，未携带代理请求头的请求可以走 OIDC。
 
 ### Tinyauth (OpenID Connect)
 

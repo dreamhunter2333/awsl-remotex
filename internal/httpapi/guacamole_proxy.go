@@ -32,6 +32,9 @@ func (server *Server) mountGuacamole(router chi.Router, upstream *url.URL) {
 	serveGuacamole := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		request.Header.Del("Authorization")
 		request.Header.Del("Cookie")
+		if server.proxyJWT != nil {
+			server.proxyJWT.Strip(request)
+		}
 		proxy.ServeHTTP(writer, request)
 	})
 	httpHandler := server.auth.Require(serveGuacamole)

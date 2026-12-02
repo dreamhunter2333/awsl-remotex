@@ -27,8 +27,18 @@ oidc.remotex.test {
 	reverse_proxy oidc-app:8080
 }
 
+proxy-jwt.remotex.test {
+	tls internal
+	forward_auth proxy-jwt-issuer:8000 {
+		uri /assertion
+		copy_headers X-Fixture-Proxy-JWT
+	}
+	reverse_proxy oidc-app:8080
+}
+
 auth.remotex.test {
 	tls internal
 	redir /fixture-access-login https://access.remotex.test/cdn-cgi/access/authorized 302
+	reverse_proxy /fixture-proxy-jwks proxy-jwt-issuer:8000
 	reverse_proxy tinyauth:3000
 }

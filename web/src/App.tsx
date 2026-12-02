@@ -66,10 +66,17 @@ export default function App() {
   }, [])
 
   const loadWorkspace = useCallback(async (signal: AbortSignal) => {
-    const status = await api.authStatus(signal)
+    let status = await api.authStatus(signal)
     if (signal.aborted) return
-    setAuthStatus(status)
-    if (!status.authenticated) return
+    try {
+      if (!status.authenticated && status.proxyJWT) {
+        await api.loginProxyJWT(signal)
+        status = await api.authStatus(signal)
+      }
+    } finally {
+      if (!signal.aborted) setAuthStatus(status)
+    }
+    if (signal.aborted || !status.authenticated) return
     const currentAssets = await api.listAssets(signal)
     if (!signal.aborted) setAssets(currentAssets)
   }, [])
@@ -223,7 +230,7 @@ export default function App() {
     return <LoadingScreen message={error || t("checkingAuthentication")} error={Boolean(error)} />
   }
   if (!authStatus.authenticated) {
-    return <LoginScreen onAuthenticated={finishLogin} oidc={authStatus.oidc} callbackError={error || (oidcCallbackFailed ? t("oidcLoginFailed") : undefined)} />
+    return <LoginScreen onAuthenticated={finishLogin} oidc={authStatus.oidc} proxyJWT={authStatus.proxyJWT} callbackError={error || (oidcCallbackFailed ? t("oidcLoginFailed") : undefined)} />
   }
 
   return (

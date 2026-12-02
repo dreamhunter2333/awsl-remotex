@@ -16,9 +16,10 @@ export function LoadingScreen({ message, error }: { message: string; error: bool
   )
 }
 
-export function LoginScreen({ onAuthenticated, oidc, callbackError }: {
+export function LoginScreen({ onAuthenticated, oidc, proxyJWT, callbackError }: {
   onAuthenticated: () => Promise<void>
   oidc?: boolean
+  proxyJWT?: boolean
   callbackError?: string
 }) {
   const { t } = usePreferences()
@@ -30,6 +31,10 @@ export function LoginScreen({ onAuthenticated, oidc, callbackError }: {
     setSubmitting(true)
     setError("")
     try {
+      if (proxyJWT) {
+        await onAuthenticated()
+        return
+      }
       if (oidc) {
         await startOIDC()
         return
@@ -56,7 +61,7 @@ export function LoginScreen({ onAuthenticated, oidc, callbackError }: {
         <form onSubmit={login} className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_20px_60px_var(--shadow)]">
           <div className="mb-5 grid size-11 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><LockKeyhole className="size-5" /></div>
           <h1 className="text-lg font-semibold tracking-[-0.025em]">{t("signIn")}</h1>
-          {!oidc && <>
+          {!oidc && !proxyJWT && <>
             <p className="mt-1.5 text-xs leading-5 text-[var(--muted)]">{t("signInDescription")}</p>
             <label className="mt-5 block space-y-1.5">
               <span className="text-xs text-[var(--muted)]">{t("username")}</span>

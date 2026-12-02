@@ -29,6 +29,15 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	proxyJWT, err := auth.NewProxyJWT(ctx, auth.ProxyJWTConfig{
+		Enabled: settings.ProxyJWTEnabled, Header: settings.ProxyJWTHeader, Issuer: settings.ProxyJWTIssuer,
+		Audience: settings.ProxyJWTAudience, JWKSURL: settings.ProxyJWTJWKSURL,
+	})
+	if err != nil {
+		logger.Error("configure proxy JWT", "error", err)
+		os.Exit(1)
+	}
+
 	discoveryCtx, cancelDiscovery := context.WithTimeout(ctx, 10*time.Second)
 	oidcClient, err := auth.NewOIDC(discoveryCtx, auth.OIDCConfig{
 		Issuer: settings.OIDCIssuer, ClientID: settings.OIDCClientID,
@@ -75,6 +84,7 @@ func main() {
 		AuthUsername:       settings.AuthUsername,
 		AuthPassword:       settings.AuthPassword,
 		OIDC:               oidcClient,
+		ProxyJWT:           proxyJWT,
 		SessionIdleTimeout: settings.SessionIdleTimeout,
 	})
 	if err != nil {

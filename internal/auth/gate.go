@@ -40,7 +40,7 @@ type Gate struct {
 	sessions map[string]sessionRecord
 }
 
-func New(username, password string, oidcEnabled bool) *Gate {
+func New(username, password string, externalLoginEnabled bool) *Gate {
 	username = strings.TrimSpace(username)
 	if username == "" {
 		username = "admin"
@@ -51,7 +51,7 @@ func New(username, password string, oidcEnabled bool) *Gate {
 	return &Gate{
 		username: []byte(username),
 		password: []byte(password),
-		required: password != "" || oidcEnabled,
+		required: password != "" || externalLoginEnabled,
 		key:      key,
 		sessions: make(map[string]sessionRecord),
 	}
@@ -61,14 +61,22 @@ func (gate *Gate) Required() bool {
 	return gate.required
 }
 
+func (gate *Gate) HasPassword() bool {
+	return len(gate.password) > 0
+}
+
 func (gate *Gate) CheckPassword(username, password string) bool {
-	return len(gate.password) > 0 &&
+	return gate.HasPassword() &&
 		subtle.ConstantTimeCompare([]byte(username), gate.username) == 1 &&
 		subtle.ConstantTimeCompare([]byte(password), gate.password) == 1
 }
 
-func (gate *Gate) IssueSession(subject string) (string, error) {
-	return gate.sign(subject, apiAudience, "", time.Now().Add(sessionLifetime))
+func (gate *Gate) IssueSession(subject string, limit time.Time) (string, error) {
+	expires := time.Now().Add(sessionLifetime)
+	if !limit.IsZero() && limit.Before(expires) {
+		expires = limit
+	}
+	return gate.sign(subject, apiAudience, "", expires)
 }
 
 func (gate *Gate) IssueTunnel(request *http.Request) (string, error) {

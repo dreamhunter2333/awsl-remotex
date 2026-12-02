@@ -68,6 +68,20 @@ describe("workspace", () => {
   const open = (button: HTMLButtonElement) => button.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
   const assetButtons = () => [...document.querySelectorAll<HTMLButtonElement>('aside button[title="doubleClickConnect"]')]
 
+  it("exchanges the proxy JWT before loading the workspace", async () => {
+    await act(async () => root.unmount())
+    vi.mocked(api.listAssets).mockClear()
+    vi.mocked(api.authStatus).mockResolvedValueOnce({
+      required: true, authenticated: false, proxyJWT: true, oidc: true, sessionIdleSeconds: 86_400,
+    })
+    const exchange = vi.spyOn(api, "loginProxyJWT").mockResolvedValue(undefined)
+    root = createRoot(host)
+    await act(async () => root.render(<App />))
+    expect(exchange).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal))
+    expect(exchange.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(api.listAssets).mock.invocationCallOrder[0])
+    expect(assetButtons()).toHaveLength(2)
+  })
+
   it("keeps both sidebar toggles in sync when no session is open", async () => {
     const emptyStateButton = host.querySelector<HTMLButtonElement>('main button[aria-controls="asset-sidebar"]')!
     const headerButton = host.querySelector<HTMLButtonElement>('header button[aria-controls="asset-sidebar"]')!

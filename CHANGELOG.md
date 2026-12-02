@@ -2,6 +2,11 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.33 - 2026-12-02
+
+- Add optional automatic sign-in after a reverse proxy provides a signed JWT. RemoteX verifies the assertion with configured JWKS and issues its own session.
+- Support proxy JWT sign-in and Tinyauth OIDC on the same instance. Container tests cover automatic proxy sign-in, the OIDC path, and a protected SSH session.
+
 ## v0.2.32 - 2026-12-01
 
 - Fix API and Guacamole requests behind Cloudflare Access by allowing the browser to send the same-origin Access cookie alongside RemoteX's Bearer JWT.

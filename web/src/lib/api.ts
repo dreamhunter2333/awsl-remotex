@@ -52,6 +52,7 @@ export interface AuthStatus {
   required: boolean
   authenticated: boolean
   oidc?: boolean
+  proxyJWT?: boolean
   sessionExpiresInMs?: number
   sessionIdleSeconds: number
 }
@@ -98,9 +99,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>
 }
 
-async function signIn(path: string, input: object) {
-  const result = await request<{ token: string } | undefined>(path, { method: "POST", body: JSON.stringify(input) })
-  if (result) sessionStorage.setItem(sessionKey, result.token)
+async function signIn(path: string, input?: object, signal?: AbortSignal) {
+  const result = await request<{ token: string } | undefined>(path, { method: "POST", body: JSON.stringify(input), signal })
+  if (result && !signal?.aborted) sessionStorage.setItem(sessionKey, result.token)
 }
 
 export async function startOIDC() {
@@ -132,6 +133,7 @@ export function completeOIDC() {
 export const api = {
   authStatus: (signal?: AbortSignal) => request<AuthStatus>("/api/auth/status", { signal }),
   login: (username: string, password: string) => signIn("/api/auth/login", { username, password }),
+  loginProxyJWT: (signal: AbortSignal) => signIn("/api/auth/session", undefined, signal),
   logout: async () => {
     await request<void>("/api/auth/session", { method: "DELETE", signal: AbortSignal.timeout(10_000) })
     sessionStorage.removeItem(sessionKey)

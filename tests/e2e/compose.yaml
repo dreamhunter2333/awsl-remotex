@@ -42,6 +42,11 @@ services:
       OIDC_CLIENT_ID: remotex-e2e
       OIDC_CLIENT_SECRET: fixture-client-secret
       OIDC_REDIRECT_URL: https://oidc.remotex.test/auth/callback
+      PROXY_JWT_AUTH_ENABLED: "true"
+      PROXY_JWT_AUTH_HEADER: X-Fixture-Proxy-JWT
+      PROXY_JWT_AUTH_ISSUER: https://auth.remotex.test
+      PROXY_JWT_AUTH_AUDIENCE: remotex-proxy-fixture
+      PROXY_JWT_AUTH_JWKS_URL: https://auth.remotex.test/fixture-proxy-jwks
     volumes:
       - test-ca:/test-ca:ro
     healthcheck: *app-health
@@ -62,12 +67,14 @@ services:
           - app.remotex.test
           - access.remotex.test
           - oidc.remotex.test
+          - proxy-jwt.remotex.test
           - auth.remotex.test
     healthcheck:
       test:
         - CMD-SHELL
         - >-
           wget --no-check-certificate -qO /dev/null https://auth.remotex.test/.well-known/openid-configuration
+          && wget --no-check-certificate -qO /dev/null https://auth.remotex.test/fixture-proxy-jwks
           && cp /data/caddy/pki/authorities/local/root.crt /test-ca/root.crt
           && chmod 644 /test-ca/root.crt
       interval: 2s
@@ -75,6 +82,12 @@ services:
       retries: 30
     depends_on:
       - tinyauth
+      - proxy-jwt-issuer
+
+  proxy-jwt-issuer:
+    image: ${E2E_TEST_IMAGE}
+    pull_policy: never
+    entrypoint: ["node", "/suite/proxy-jwt.mjs"]
 
   tinyauth:
     image: ghcr.io/tinyauthapp/tinyauth:v5.2.0
@@ -113,6 +126,7 @@ services:
       retries: 30
 
   tests:
+    image: ${E2E_TEST_IMAGE}
     build: .
     init: true
     shm_size: 256mb

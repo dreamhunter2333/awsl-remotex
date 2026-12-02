@@ -170,6 +170,37 @@ test("Tinyauth OIDC signs in and issues a cookie-free RemoteX JWT", async ({ pag
   await expect.poll(async () => (await request.get(`${app}/api/assets`, { headers })).status()).toBe(401)
 })
 
+test("a verified proxy JWT signs in automatically on the same server as Tinyauth OIDC", async ({ page, request }) => {
+  const app = "https://proxy-jwt.remotex.test"
+  expect((await request.get(`${app}/api/assets`)).status()).toBe(401)
+  const exchange = page.waitForResponse((response) =>
+    response.url() === `${app}/api/auth/session` && response.request().method() === "POST",
+  )
+  await page.goto(app)
+  expect((await exchange).status()).toBe(200)
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0)
+
+  const token = await page.evaluate(() => sessionStorage.getItem("awsl-remotex.jwt"))
+  expect(token?.split(".")).toHaveLength(3)
+  const headers = { Authorization: `Bearer ${token}` }
+  const asset = fixtureAsset("ssh")
+  const created = await request.post(`${app}/api/assets`, { headers, data: asset })
+  expect(created.status(), await created.text()).toBe(201)
+  const { id } = await created.json()
+  try {
+    const internal = await request.get("https://oidc.remotex.test/api/assets", { headers })
+    expect(internal.status()).toBe(200)
+    expect(await internal.json()).toContainEqual(expect.objectContaining({ id }))
+
+    await page.reload()
+    await assetButton(page, asset.name).dblclick()
+    await expectConnected(page, asset.name)
+  } finally {
+    await request.delete(`${app}/api/assets/${id}`, { headers })
+  }
+})
+
 test("asset CRUD, connection probe, sidebar, theme, and settings", async ({ page, request }) => {
   const headers = await apiSession(request)
   const asset = fixtureAsset("ssh")
