@@ -143,8 +143,15 @@ test("Access proxy cookie reaches the API and Guacamole without replacing the Re
   }
 })
 
-test("password login works on the same instance as both OIDC providers", async ({ page }) => {
-  await signIn(page, "https://oidc.remotex.test")
+test("password login and API authentication work with both OIDC providers enabled", async ({ page, request }) => {
+  const app = "https://oidc.remotex.test"
+  expect((await request.get(`${app}/api/assets`, { headers: { Authorization: "Bearer invalid-token" } })).status()).toBe(401)
+  expect((await request.get(`${app}/guacamole/api/session/data`)).status()).toBe(401)
+  expect((await request.post(`${app}/api/auth/oidc/start`, { data: { provider: "unconfigured" } })).status()).toBe(404)
+  expect((await request.post(`${app}/api/auth/oidc/exchange`, {
+    data: { provider: "tinyauth", callbackUrl: `${app}/auth/callback/work`, code: "fixture", verifier: "fixture", nonce: "fixture" },
+  })).status()).toBe(400)
+  await signIn(page, app)
 })
 
 for (const [name, host, callback] of [

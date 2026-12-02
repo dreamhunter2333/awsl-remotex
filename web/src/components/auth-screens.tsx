@@ -57,11 +57,13 @@ export function LoginScreen({ onAuthenticated, password, providers, proxyJWT, ca
         <span className="flex-1 text-sm font-semibold tracking-[-0.025em]">Awsl RemoteX</span>
         <PreferenceControls />
       </header>
-      <div className="grid flex-1 place-items-center px-5 py-8 sm:py-12">
-        <section aria-labelledby="login-title" className="w-full min-w-0 max-w-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-5 sm:p-7">
-          <div className="mb-6 flex items-center gap-3">
-            <KeyRound aria-hidden="true" className="size-5 shrink-0 text-[var(--accent)]" />
-            <h1 id="login-title" className="text-2xl font-semibold tracking-[-0.03em]">{t("signIn")}</h1>
+      <div className="grid flex-1 place-items-center bg-[radial-gradient(ellipse_at_50%_15%,var(--accent-soft),transparent_65%)] px-5 py-8 sm:py-12">
+        <section aria-labelledby="login-title" className="w-full min-w-0 max-w-[25rem] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-5 shadow-[0_18px_55px_-26px_var(--shadow)] sm:p-8">
+          <div className="mb-6 flex items-center gap-3.5">
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]">
+              <KeyRound className="size-5" />
+            </span>
+            <h1 id="login-title" className="text-[26px] leading-tight font-bold tracking-[-0.025em]">{t("signIn")}</h1>
           </div>
           {showPassword && (
             <form onSubmit={login} className="grid gap-3.5">

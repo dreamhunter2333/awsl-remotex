@@ -54,6 +54,10 @@ func TestOIDCVerifiesProviderJWTAndPKCE(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	otherKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
 	const clientID, clientSecret = "remotex", "client-secret"
 	var issuer string
 	var nonce, challenge string
@@ -83,16 +87,24 @@ func TestOIDCVerifiesProviderJWTAndPKCE(t *testing.T) {
 				writer.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			audience := clientID
-			if request.Form.Get("code") == "wrong-audience" {
-				audience = "another-app"
-			}
-			token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
-				"iss": issuer, "sub": "alice", "aud": audience, "nonce": nonce,
+			claims := jwt.MapClaims{
+				"iss": issuer, "sub": "alice", "aud": clientID, "nonce": nonce,
 				"iat": time.Now().Unix(), "exp": time.Now().Add(time.Minute).Unix(),
-			})
+			}
+			signingKey := key
+			switch request.Form.Get("code") {
+			case "wrong-audience":
+				claims["aud"] = "another-app"
+			case "wrong-issuer":
+				claims["iss"] = "https://other.example.test"
+			case "expired":
+				claims["exp"] = time.Now().Add(-time.Minute).Unix()
+			case "wrong-signature":
+				signingKey = otherKey
+			}
+			token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 			token.Header["kid"] = "test-key"
-			signed, err := token.SignedString(key)
+			signed, err := token.SignedString(signingKey)
 			if err != nil {
 				t.Error(err)
 				writer.WriteHeader(http.StatusInternalServerError)
@@ -134,6 +146,9 @@ func TestOIDCVerifiesProviderJWTAndPKCE(t *testing.T) {
 	}
 	for _, input := range [][3]string{
 		{"wrong-audience", start.Verifier, start.Nonce},
+		{"wrong-issuer", start.Verifier, start.Nonce},
+		{"expired", start.Verifier, start.Nonce},
+		{"wrong-signature", start.Verifier, start.Nonce},
 		{"valid", start.Verifier, "wrong-nonce"},
 		{"valid", "wrong-verifier", start.Nonce},
 	} {
