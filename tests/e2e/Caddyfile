@@ -42,8 +42,3 @@ auth.remotex.test {
 	reverse_proxy /fixture-proxy-jwks proxy-jwt-issuer:8000
 	reverse_proxy tinyauth:3000
 }
-
-auth-work.remotex.test {
-	tls internal
-	reverse_proxy tinyauth-work:3000
-}

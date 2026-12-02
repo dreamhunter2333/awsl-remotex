@@ -46,7 +46,7 @@ services:
       OIDC_PROVIDERS_TINYAUTH_CLIENT_SECRET: fixture-client-secret
       OIDC_PROVIDERS_TINYAUTH_REDIRECT_URL: https://oidc.remotex.test/auth/callback/tinyauth
       OIDC_PROVIDERS_WORK_NAME: Work SSO
-      OIDC_PROVIDERS_WORK_ISSUER: https://auth-work.remotex.test
+      OIDC_PROVIDERS_WORK_ISSUER: https://auth.remotex.test
       OIDC_PROVIDERS_WORK_CLIENT_ID: remotex-work-e2e
       OIDC_PROVIDERS_WORK_CLIENT_SECRET: fixture-work-client-secret
       OIDC_PROVIDERS_WORK_REDIRECT_URL: https://oidc.remotex.test/auth/callback/work
@@ -77,13 +77,11 @@ services:
           - oidc.remotex.test
           - proxy-jwt.remotex.test
           - auth.remotex.test
-          - auth-work.remotex.test
     healthcheck:
       test:
         - CMD-SHELL
         - >-
           wget --no-check-certificate -qO /dev/null https://auth.remotex.test/.well-known/openid-configuration
-          && wget --no-check-certificate -qO /dev/null https://auth-work.remotex.test/.well-known/openid-configuration
           && wget --no-check-certificate -qO /dev/null https://auth.remotex.test/fixture-proxy-jwks
           && cp /data/caddy/pki/authorities/local/root.crt /test-ca/root.crt
           && chmod 644 /test-ca/root.crt
@@ -92,7 +90,6 @@ services:
       retries: 30
     depends_on:
       - tinyauth
-      - tinyauth-work
       - proxy-jwt-issuer
 
   proxy-jwt-issuer:
@@ -111,16 +108,10 @@ services:
       TINYAUTH_OIDC_CLIENTS_REMOTEX_TRUSTEDREDIRECTURIS: https://oidc.remotex.test/auth/callback/tinyauth
       TINYAUTH_OIDC_CLIENTS_REMOTEX_NAME: RemoteX
 
-  tinyauth-work:
-    image: ghcr.io/tinyauthapp/tinyauth:v5.2.0
-    environment:
-      TINYAUTH_APPURL: https://auth-work.remotex.test
-      TINYAUTH_AUTH_SUBDOMAINSENABLED: "false"
-      TINYAUTH_AUTH_USERS: 'e2e:$$2y$$10$$02Od0T5nX3LycQtCKx22J.CopHfCpNUJhBHjDegiUbSRqmAMGRGRi'
-      TINYAUTH_OIDC_CLIENTS_REMOTEX_CLIENTID: remotex-work-e2e
-      TINYAUTH_OIDC_CLIENTS_REMOTEX_CLIENTSECRET: fixture-work-client-secret
-      TINYAUTH_OIDC_CLIENTS_REMOTEX_TRUSTEDREDIRECTURIS: https://oidc.remotex.test/auth/callback/work
-      TINYAUTH_OIDC_CLIENTS_REMOTEX_NAME: RemoteX
+      TINYAUTH_OIDC_CLIENTS_WORK_CLIENTID: remotex-work-e2e
+      TINYAUTH_OIDC_CLIENTS_WORK_CLIENTSECRET: fixture-work-client-secret
+      TINYAUTH_OIDC_CLIENTS_WORK_TRUSTEDREDIRECTURIS: https://oidc.remotex.test/auth/callback/work
+      TINYAUTH_OIDC_CLIENTS_WORK_NAME: RemoteX Work
 
   guacamole:
     image: guacamole/guacamole:1.6.0

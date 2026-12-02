@@ -154,12 +154,13 @@ test("password login and API authentication work with both OIDC providers enable
   await signIn(page, app)
 })
 
-for (const [name, host, callback] of [
-  ["Tinyauth", "auth.remotex.test", "/auth/callback/tinyauth"],
-  ["Work SSO", "auth-work.remotex.test", "/auth/callback/work"],
+for (const [name, clientId, callback] of [
+  ["Tinyauth", "remotex-e2e", "/auth/callback/tinyauth"],
+  ["Work SSO", "remotex-work-e2e", "/auth/callback/work"],
 ]) {
   test(`${name} OIDC signs in and issues a cookie-free RemoteX JWT`, async ({ page, request }) => {
     const app = "https://oidc.remotex.test"
+    const issuer = "https://auth.remotex.test"
     expect((await request.get(`${app}/api/assets`)).status()).toBe(401)
     await page.goto(app)
     await expect(page.getByLabel("Username")).toBeVisible()
@@ -167,11 +168,12 @@ for (const [name, host, callback] of [
     await expect(page.getByRole("button", { name: "Sign in with Work SSO", exact: true })).toBeVisible()
     const authorization = page.waitForRequest((request) => {
       const url = new URL(request.url())
-      return url.hostname === host && url.searchParams.get("redirect_uri") === `${app}${callback}`
+      return url.origin === issuer && url.searchParams.get("client_id") === clientId &&
+        url.searchParams.get("redirect_uri") === `${app}${callback}`
     })
     await page.getByRole("button", { name: `Sign in with ${name}`, exact: true }).click()
     await authorization
-    await expect(page).toHaveURL((url) => url.hostname === host)
+    await expect(page).toHaveURL((url) => url.origin === issuer)
     await page.getByLabel("Username").fill(login.username)
     await page.getByLabel("Password", { exact: true }).fill("fixture-oidc-password")
     await page.getByRole("button", { name: "Login", exact: true }).click()
