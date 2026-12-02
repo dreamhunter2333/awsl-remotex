@@ -94,7 +94,7 @@ test("password login, server-side revocation, and anonymous mode", async ({ page
   expect(await page.context().cookies()).toEqual([])
   const headers = { Authorization: `Bearer ${token}` }
   const status = await (await request.get("/api/auth/status", { headers })).json()
-  expect(status).toMatchObject({ authenticated: true, required: true, oidc: false })
+  expect(status).toMatchObject({ authenticated: true, required: true, password: true, oidcProviders: [] })
   expect(status.sessionExpiresInMs).toBeGreaterThan(0)
 
   expect((await request.delete("/api/auth/session", { headers })).status()).toBe(204)
@@ -143,32 +143,49 @@ test("Access proxy cookie reaches the API and Guacamole without replacing the Re
   }
 })
 
-test("Tinyauth OIDC signs in and issues a cookie-free RemoteX JWT", async ({ page, request }) => {
-  const app = "https://oidc.remotex.test"
-  expect((await request.get(`${app}/api/assets`)).status()).toBe(401)
-  await page.goto(app)
-  await page.getByRole("button", { name: "Sign in", exact: true }).click()
-  await expect(page).toHaveURL(/^https:\/\/auth\.remotex\.test\//)
-  await page.getByLabel("Username").fill(login.username)
-  await page.getByLabel("Password", { exact: true }).fill("fixture-oidc-password")
-  await page.getByRole("button", { name: "Login", exact: true }).click()
-  const authorize = page.getByRole("button", { name: "Authorize", exact: true }).and(page.locator("button:enabled"))
-  const signOut = page.getByRole("button", { name: "Sign out" })
-  await expect(authorize.or(signOut)).toBeVisible()
-  if (await authorize.isVisible()) await authorize.click()
-  await expect(page).toHaveURL(`${app}/`)
-  await expect(signOut).toBeVisible()
-
-  const token = await page.evaluate(() => sessionStorage.getItem("awsl-remotex.jwt"))
-  expect(token?.split(".")).toHaveLength(3)
-  expect(await page.context().cookies(app)).toEqual([])
-  const headers = { Authorization: `Bearer ${token}` }
-  expect(await (await request.get(`${app}/api/auth/status`, { headers })).json()).toMatchObject({ required: true, authenticated: true, oidc: true })
-
-  await signOut.click()
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
-  await expect.poll(async () => (await request.get(`${app}/api/assets`, { headers })).status()).toBe(401)
+test("password login works on the same instance as both OIDC providers", async ({ page }) => {
+  await signIn(page, "https://oidc.remotex.test")
 })
+
+for (const [name, host, callback] of [
+  ["Tinyauth", "auth.remotex.test", "/auth/callback/tinyauth"],
+  ["Work SSO", "auth-work.remotex.test", "/auth/callback/work"],
+]) {
+  test(`${name} OIDC signs in and issues a cookie-free RemoteX JWT`, async ({ page, request }) => {
+    const app = "https://oidc.remotex.test"
+    expect((await request.get(`${app}/api/assets`)).status()).toBe(401)
+    await page.goto(app)
+    await expect(page.getByLabel("Username")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Sign in with Tinyauth", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Sign in with Work SSO", exact: true })).toBeVisible()
+    const authorization = page.waitForRequest((request) => {
+      const url = new URL(request.url())
+      return url.hostname === host && url.searchParams.get("redirect_uri") === `${app}${callback}`
+    })
+    await page.getByRole("button", { name: `Sign in with ${name}`, exact: true }).click()
+    await authorization
+    await expect(page).toHaveURL((url) => url.hostname === host)
+    await page.getByLabel("Username").fill(login.username)
+    await page.getByLabel("Password", { exact: true }).fill("fixture-oidc-password")
+    await page.getByRole("button", { name: "Login", exact: true }).click()
+    const authorize = page.getByRole("button", { name: "Authorize", exact: true }).and(page.locator("button:enabled"))
+    const signOut = page.getByRole("button", { name: "Sign out" })
+    await expect(authorize.or(signOut)).toBeVisible()
+    if (await authorize.isVisible()) await authorize.click()
+    await expect(page).toHaveURL(`${app}/`)
+    await expect(signOut).toBeVisible()
+
+    const token = await page.evaluate(() => sessionStorage.getItem("awsl-remotex.jwt"))
+    expect(token?.split(".")).toHaveLength(3)
+    expect(await page.context().cookies(app)).toEqual([])
+    const headers = { Authorization: `Bearer ${token}` }
+    expect(await (await request.get(`${app}/api/auth/status`, { headers })).json()).toMatchObject({ required: true, authenticated: true, password: true })
+
+    await signOut.click()
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
+    await expect.poll(async () => (await request.get(`${app}/api/assets`, { headers })).status()).toBe(401)
+  })
+}
 
 test("a verified proxy JWT signs in automatically on the same server as Tinyauth OIDC", async ({ page, request }) => {
   const app = "https://proxy-jwt.remotex.test"

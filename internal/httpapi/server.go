@@ -22,7 +22,7 @@ type Server struct {
 	webDir             string
 	guacd              *guacamole.Tester
 	auth               *auth.Gate
-	oidc               *auth.OIDC
+	oidcProviders      []*auth.OIDC
 	proxyJWT           *auth.ProxyJWT
 	guacamoleUpstream  *url.URL
 	sessionIdleTimeout time.Duration
@@ -35,7 +35,7 @@ type Config struct {
 	GuacdTester        *guacamole.Tester
 	AuthUsername       string
 	AuthPassword       string
-	OIDC               *auth.OIDC
+	OIDCProviders      []*auth.OIDC
 	ProxyJWT           *auth.ProxyJWT
 	SessionIdleTimeout time.Duration
 }
@@ -51,8 +51,8 @@ func New(store *database.Store, logger *slog.Logger, config Config) (http.Handle
 		logger:             logger,
 		webDir:             config.WebDir,
 		guacd:              config.GuacdTester,
-		auth:               auth.New(config.AuthUsername, config.AuthPassword, config.OIDC != nil || config.ProxyJWT != nil),
-		oidc:               config.OIDC,
+		auth:               auth.New(config.AuthUsername, config.AuthPassword, len(config.OIDCProviders) > 0 || config.ProxyJWT != nil),
+		oidcProviders:      config.OIDCProviders,
 		proxyJWT:           config.ProxyJWT,
 		guacamoleUpstream:  upstream,
 		sessionIdleTimeout: config.SessionIdleTimeout,
@@ -93,11 +93,12 @@ func New(store *database.Store, logger *slog.Logger, config Config) (http.Handle
 	}
 
 	spa := server.spa()
-	router.Get("/auth/callback", func(writer http.ResponseWriter, request *http.Request) {
+	callback := func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Cache-Control", "no-store")
 		writer.Header().Set("Referrer-Policy", "no-referrer")
 		spa.ServeHTTP(writer, request)
-	})
+	}
+	router.Get("/auth/callback/{provider}", callback)
 	router.Handle("/*", spa)
 	return router, nil
 }

@@ -3,8 +3,13 @@ package config
 import (
 	"fmt"
 	"os"
+	"regexp"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/dreamhunter2333/awsl-remotex/internal/auth"
 )
 
 type Config struct {
@@ -13,10 +18,7 @@ type Config struct {
 	WebDirectory        string
 	AuthUsername        string
 	AuthPassword        string
-	OIDCIssuer          string
-	OIDCClientID        string
-	OIDCClientSecret    string
-	OIDCRedirectURL     string
+	OIDCProviders       []auth.OIDCConfig
 	ProxyJWTEnabled     bool
 	ProxyJWTHeader      string
 	ProxyJWTIssuer      string
@@ -39,16 +41,17 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("PROXY_JWT_AUTH_ENABLED must be true or false")
 	}
+	providers, err := loadOIDCProviders()
+	if err != nil {
+		return Config{}, err
+	}
 	return Config{
 		Address:             value("ADDR", ":8080"),
 		DatabasePath:        value("DATABASE_PATH", "data/awsl-remotex.db"),
 		WebDirectory:        value("WEB_DIR", "web/dist"),
 		AuthUsername:        value("AUTH_USERNAME", "admin"),
 		AuthPassword:        os.Getenv("AUTH_PASSWORD"),
-		OIDCIssuer:          os.Getenv("OIDC_ISSUER"),
-		OIDCClientID:        os.Getenv("OIDC_CLIENT_ID"),
-		OIDCClientSecret:    os.Getenv("OIDC_CLIENT_SECRET"),
-		OIDCRedirectURL:     os.Getenv("OIDC_REDIRECT_URL"),
+		OIDCProviders:       providers,
 		ProxyJWTEnabled:     proxyJWTEnabled,
 		ProxyJWTHeader:      os.Getenv("PROXY_JWT_AUTH_HEADER"),
 		ProxyJWTIssuer:      os.Getenv("PROXY_JWT_AUTH_ISSUER"),
@@ -61,6 +64,49 @@ func Load() (Config, error) {
 		GuacdAddress:        value("GUACD_ADDRESS", "guacd:4822"),
 		SessionIdleTimeout:  idleTimeout,
 	}, nil
+}
+
+var providerVariable = regexp.MustCompile(`^OIDC_PROVIDERS_([A-Z0-9]+(?:_[A-Z0-9]+)*)_(ISSUER|CLIENT_ID|CLIENT_SECRET|REDIRECT_URL|NAME)$`)
+
+func loadOIDCProviders() ([]auth.OIDCConfig, error) {
+	for _, legacy := range []string{"OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_REDIRECT_URL"} {
+		if os.Getenv(legacy) != "" {
+			return nil, fmt.Errorf("replace %s with a named OIDC_PROVIDERS_<NAME> variable", legacy)
+		}
+	}
+	byID := make(map[string]auth.OIDCConfig)
+	for _, entry := range os.Environ() {
+		key, value, _ := strings.Cut(entry, "=")
+		if !strings.HasPrefix(key, "OIDC_PROVIDERS_") {
+			continue
+		}
+		match := providerVariable.FindStringSubmatch(key)
+		if match == nil {
+			return nil, fmt.Errorf("invalid OIDC provider variable %q", key)
+		}
+		id := strings.ToLower(strings.ReplaceAll(match[1], "_", "-"))
+		provider := byID[id]
+		provider.ID = id
+		switch match[2] {
+		case "NAME":
+			provider.Name = value
+		case "ISSUER":
+			provider.Issuer = value
+		case "CLIENT_ID":
+			provider.ClientID = value
+		case "CLIENT_SECRET":
+			provider.ClientSecret = value
+		case "REDIRECT_URL":
+			provider.RedirectURL = value
+		}
+		byID[id] = provider
+	}
+	providers := make([]auth.OIDCConfig, 0, len(byID))
+	for _, provider := range byID {
+		providers = append(providers, provider)
+	}
+	sort.Slice(providers, func(i, j int) bool { return providers[i].ID < providers[j].ID })
+	return providers, nil
 }
 
 func value(name, fallback string) string {

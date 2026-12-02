@@ -33,20 +33,27 @@ it("uses the login JWT for API and tunnel requests and clears it on logout", asy
 it("exchanges the OIDC code once and removes it from the browser URL", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json({ token: "oidc.jwt" }))
   vi.stubGlobal("fetch", fetch)
-  sessionStorage.setItem("awsl-remotex.oidc", JSON.stringify({ state: "expected", verifier: "verifier", nonce: "nonce" }))
-  window.history.replaceState(null, "", "/auth/callback?code=one-time-code&state=expected")
+  const authorization = { provider: "fixture", callbackUrl: window.location.origin + "/auth/callback/fixture", issuer: "https://fixture.example", state: "expected", verifier: "verifier", nonce: "nonce" }
+  sessionStorage.setItem("awsl-remotex.oidc", JSON.stringify(authorization))
+  window.history.replaceState(null, "", "/auth/callback/fixture?code=one-time-code&state=expected")
 
   await Promise.all([completeOIDC(), completeOIDC()])
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(fetch).toHaveBeenCalledWith("/api/auth/oidc/exchange", expect.objectContaining({
-    body: JSON.stringify({ code: "one-time-code", verifier: "verifier", nonce: "nonce" }),
+    body: JSON.stringify({ code: "one-time-code", provider: "fixture", callbackUrl: authorization.callbackUrl, verifier: "verifier", nonce: "nonce" }),
   }))
   expect(sessionStorage.getItem("awsl-remotex.jwt")).toBe("oidc.jwt")
   expect(window.location.pathname + window.location.search).toBe("/")
 
-  sessionStorage.setItem("awsl-remotex.oidc", JSON.stringify({ state: "expected", verifier: "verifier", nonce: "nonce" }))
-  window.history.replaceState(null, "", "/auth/callback?code=another-code&state=wrong")
-  await expect(completeOIDC()).rejects.toThrow("Invalid OIDC callback")
+  for (const callback of [
+    "/auth/callback/fixture?code=another-code&state=wrong",
+    "/auth/callback/other?code=another-code&state=expected",
+    "/auth/callback/fixture?code=another-code&state=expected&iss=https://other.example",
+  ]) {
+    sessionStorage.setItem("awsl-remotex.oidc", JSON.stringify(authorization))
+    window.history.replaceState(null, "", callback)
+    await expect(completeOIDC()).rejects.toThrow("Invalid OIDC callback")
+  }
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 

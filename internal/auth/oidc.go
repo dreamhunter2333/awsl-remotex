@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -14,41 +16,79 @@ import (
 )
 
 type OIDCConfig struct {
+	ID           string
+	Name         string
 	Issuer       string
 	ClientID     string
 	ClientSecret string
 	RedirectURL  string
 }
 
+var oidcProviderID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+
+type OIDCOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 type OIDC struct {
+	Option   OIDCOption
+	issuer   string
 	oauth    oauth2.Config
 	verifier *oidc.IDTokenVerifier
 	http     *http.Client
 }
 
 type Authorization struct {
-	URL      string `json:"url"`
-	State    string `json:"state"`
-	Verifier string `json:"verifier"`
-	Nonce    string `json:"nonce"`
+	CallbackURL string `json:"callbackUrl"`
+	Issuer      string `json:"issuer"`
+	URL         string `json:"url"`
+	State       string `json:"state"`
+	Verifier    string `json:"verifier"`
+	Nonce       string `json:"nonce"`
+}
+
+func NewOIDCProviders(ctx context.Context, configs []OIDCConfig) ([]*OIDC, error) {
+	seen := make(map[string]bool, len(configs))
+	providers := make([]*OIDC, 0, len(configs))
+	for _, config := range configs {
+		if seen[config.ID] {
+			return nil, fmt.Errorf("duplicate OIDC provider ID %q", config.ID)
+		}
+		seen[config.ID] = true
+		discoveryCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		provider, err := NewOIDC(discoveryCtx, config)
+		cancel()
+		if err != nil {
+			return nil, fmt.Errorf("configure OIDC provider %q: %w", config.ID, err)
+		}
+		providers = append(providers, provider)
+	}
+	return providers, nil
 }
 
 func NewOIDC(ctx context.Context, config OIDCConfig) (*OIDC, error) {
-	if config == (OIDCConfig{}) {
-		return nil, nil
+	if !oidcProviderID.MatchString(config.ID) {
+		return nil, errors.New("invalid OIDC provider ID")
 	}
+	name := strings.TrimSpace(config.Name)
+	if name == "" {
+		name = config.ID
+	}
+	callbackPath := "/auth/callback/" + config.ID
 	issuerURL, err := url.Parse(config.Issuer)
 	if err != nil || issuerURL.Scheme != "https" || issuerURL.Hostname() == "" ||
 		issuerURL.User != nil || issuerURL.RawQuery != "" || issuerURL.ForceQuery || issuerURL.Fragment != "" {
-		return nil, errors.New("OIDC_ISSUER must be an HTTPS issuer URL")
+		return nil, errors.New("OIDC issuer must be an HTTPS URL")
 	}
 	redirect, err := url.Parse(config.RedirectURL)
 	if err != nil || redirect.Scheme != "https" || redirect.Hostname() == "" || redirect.User != nil ||
-		redirect.EscapedPath() != "/auth/callback" || redirect.RawQuery != "" || redirect.ForceQuery || redirect.Fragment != "" {
-		return nil, errors.New("OIDC_REDIRECT_URL must be the HTTPS URL of /auth/callback")
+		redirect.EscapedPath() != callbackPath ||
+		redirect.RawQuery != "" || redirect.ForceQuery || redirect.Fragment != "" {
+		return nil, fmt.Errorf("OIDC redirect URL must be an HTTPS URL for %s", callbackPath)
 	}
 	if config.ClientID == "" || config.ClientSecret == "" {
-		return nil, errors.New("OIDC_CLIENT_ID and OIDC_CLIENT_SECRET are required")
+		return nil, errors.New("OIDC client ID and secret are required")
 	}
 	httpClient := oidcHTTPClient(ctx)
 	provider, err := oidc.NewProvider(oidc.ClientContext(ctx, httpClient), config.Issuer)
@@ -69,6 +109,8 @@ func NewOIDC(ctx context.Context, config OIDCConfig) (*OIDC, error) {
 		}
 	}
 	return &OIDC{
+		Option: OIDCOption{ID: config.ID, Name: name},
+		issuer: config.Issuer,
 		oauth: oauth2.Config{
 			ClientID:     config.ClientID,
 			ClientSecret: config.ClientSecret,
@@ -79,6 +121,10 @@ func NewOIDC(ctx context.Context, config OIDCConfig) (*OIDC, error) {
 		verifier: provider.Verifier(&oidc.Config{ClientID: config.ClientID}),
 		http:     httpClient,
 	}, nil
+}
+
+func (client *OIDC) RedirectURL() string {
+	return client.oauth.RedirectURL
 }
 
 func oidcHTTPClient(ctx context.Context) *http.Client {
@@ -105,10 +151,12 @@ func oidcHTTPClient(ctx context.Context) *http.Client {
 func (client *OIDC) Start() Authorization {
 	state, nonce, verifier := rand.Text(), rand.Text(), oauth2.GenerateVerifier()
 	return Authorization{
-		URL:      client.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)),
-		State:    state,
-		Verifier: verifier,
-		Nonce:    nonce,
+		CallbackURL: client.oauth.RedirectURL,
+		Issuer:      client.issuer,
+		URL:         client.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)),
+		State:       state,
+		Verifier:    verifier,
+		Nonce:       nonce,
 	}
 }
 

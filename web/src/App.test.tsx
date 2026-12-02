@@ -46,7 +46,7 @@ describe("workspace", () => {
       removeItem: (key: string) => storage.delete(key),
     })
     disconnect.mockResolvedValue(undefined)
-    vi.spyOn(api, "authStatus").mockResolvedValue({ required: true, authenticated: true, sessionIdleSeconds: 86_400 })
+    vi.spyOn(api, "authStatus").mockResolvedValue({ required: true, password: true, oidcProviders: [], authenticated: true, sessionIdleSeconds: 86_400 })
     vi.spyOn(api, "listAssets").mockResolvedValue(assets)
     vi.spyOn(api, "connectAsset").mockImplementation(async (id) => ({ url: `ticket-${id}`, expiresAt: "", protocol: "ssh" }))
     vi.spyOn(api, "login").mockResolvedValue(undefined)
@@ -72,7 +72,7 @@ describe("workspace", () => {
     await act(async () => root.unmount())
     vi.mocked(api.listAssets).mockClear()
     vi.mocked(api.authStatus).mockResolvedValueOnce({
-      required: true, authenticated: false, proxyJWT: true, oidc: true, sessionIdleSeconds: 86_400,
+      required: true, password: true, oidcProviders: [], authenticated: false, proxyJWT: true, sessionIdleSeconds: 86_400,
     })
     const exchange = vi.spyOn(api, "loginProxyJWT").mockResolvedValue(undefined)
     root = createRoot(host)
@@ -116,7 +116,7 @@ describe("workspace", () => {
     try {
       await act(async () => root.unmount())
       vi.mocked(api.authStatus).mockResolvedValueOnce({
-        required: true, authenticated: true, sessionIdleSeconds: 86_400, sessionExpiresInMs: 100,
+        required: true, password: true, oidcProviders: [], authenticated: true, sessionIdleSeconds: 86_400, sessionExpiresInMs: 100,
       })
       root = createRoot(host)
       await act(async () => root.render(<App />))

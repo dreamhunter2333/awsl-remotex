@@ -19,7 +19,7 @@ Awsl RemoteX 只专注远程控制，不包含录制回放、审批流、命令�
 
 ## Docker Compose 部署
 
-需要 Docker 和 Compose v2 或更高版本。普通部署不需要克隆源码。新建目录，将下面内容保存为 `compose.yaml`：
+需要 Docker 和 Compose 2.24 或更高版本。普通部署不需要克隆源码。新建目录，将下面内容保存为 `compose.yaml`：
 
 ```yaml
 services:
@@ -29,13 +29,12 @@ services:
       - "8080:8080"
     volumes:
       - ./data:/app/data
+    env_file:
+      - path: .env.oidc
+        required: false
     environment:
       AUTH_USERNAME: ${AUTH_USERNAME:-admin}
       AUTH_PASSWORD: ${AUTH_PASSWORD:-}
-      OIDC_ISSUER: ${OIDC_ISSUER:-}
-      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
-      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-      OIDC_REDIRECT_URL: ${OIDC_REDIRECT_URL:-}
       PROXY_JWT_AUTH_ENABLED: ${PROXY_JWT_AUTH_ENABLED:-false}
       PROXY_JWT_AUTH_HEADER: ${PROXY_JWT_AUTH_HEADER:-}
       PROXY_JWT_AUTH_ISSUER: ${PROXY_JWT_AUTH_ISSUER:-}

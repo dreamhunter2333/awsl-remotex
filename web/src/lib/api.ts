@@ -48,10 +48,16 @@ export interface ConnectionTicket {
   protocol: Protocol
 }
 
+export interface OIDCProvider {
+  id: string
+  name: string
+}
+
 export interface AuthStatus {
   required: boolean
   authenticated: boolean
-  oidc?: boolean
+  password: boolean
+  oidcProviders: OIDCProvider[]
   proxyJWT?: boolean
   sessionExpiresInMs?: number
   sessionIdleSeconds: number
@@ -104,28 +110,44 @@ async function signIn(path: string, input?: object, signal?: AbortSignal) {
   if (result && !signal?.aborted) sessionStorage.setItem(sessionKey, result.token)
 }
 
-export async function startOIDC() {
-  const { url, ...authorization } = await request<{ url: string; state: string; verifier: string; nonce: string }>(
-    "/api/auth/oidc/start", { method: "POST" },
+interface OIDCAuthorization {
+  callbackUrl: string
+  issuer: string
+  state: string
+  verifier: string
+  nonce: string
+}
+
+export async function startOIDC(provider: string) {
+  const { url, ...authorization } = await request<OIDCAuthorization & { url: string }>(
+    "/api/auth/oidc/start", { method: "POST", body: JSON.stringify({ provider }) },
   )
-  sessionStorage.setItem(oidcKey, JSON.stringify(authorization))
+  if (new URL(authorization.callbackUrl).origin !== window.location.origin) {
+    throw new Error("OIDC callback must use the current origin")
+  }
+  sessionStorage.setItem(oidcKey, JSON.stringify({ provider, ...authorization }))
   window.location.assign(url)
 }
 
 export function completeOIDC() {
   if (oidcCallback) return oidcCallback
-  if (window.location.pathname !== "/auth/callback") return Promise.resolve()
+  if (!window.location.pathname.startsWith("/auth/callback/")) return Promise.resolve()
   oidcCallback = (async () => {
     const parameters = new URLSearchParams(window.location.search)
+    const callback = window.location.origin + window.location.pathname
     const stored = sessionStorage.getItem(oidcKey)
     sessionStorage.removeItem(oidcKey)
     window.history.replaceState(null, "", "/")
-    const authorization = stored ? JSON.parse(stored) as { state: string; verifier: string; nonce: string } : undefined
+    const authorization = stored ? JSON.parse(stored) as OIDCAuthorization & { provider: string } : undefined
     const code = parameters.get("code")
-    if (!authorization || parameters.get("state") !== authorization.state || !code || parameters.has("error")) {
+    const issuer = parameters.get("iss")
+    if (!authorization?.provider || !authorization.callbackUrl || new URL(authorization.callbackUrl).href !== callback ||
+      parameters.get("state") !== authorization.state || !code || parameters.has("error") ||
+      (issuer !== null && issuer !== authorization.issuer)) {
       throw new Error("Invalid OIDC callback")
     }
-    await signIn("/api/auth/oidc/exchange", { code, verifier: authorization.verifier, nonce: authorization.nonce })
+    const { provider, callbackUrl, verifier, nonce } = authorization
+    await signIn("/api/auth/oidc/exchange", { code, provider, callbackUrl, verifier, nonce })
   })().finally(() => { oidcCallback = undefined })
   return oidcCallback
 }

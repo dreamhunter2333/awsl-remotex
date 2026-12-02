@@ -58,7 +58,7 @@ func TestProxyJWTLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	oidcClient, err := auth.NewOIDC(ctx, auth.OIDCConfig{
-		Issuer: provider.URL, ClientID: "remotex", ClientSecret: "fixture-secret", RedirectURL: "https://remotex.test/auth/callback",
+		ID: "fixture", Issuer: provider.URL, ClientID: "remotex", ClientSecret: "fixture-secret", RedirectURL: "https://remotex.test/auth/callback/fixture",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -69,13 +69,16 @@ func TestProxyJWTLogin(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	config := Config{AssetService: assets.NewService(store, nil, nil), OIDC: oidcClient, ProxyJWT: proxyJWT}
+	config := Config{AssetService: assets.NewService(store, nil, nil), OIDCProviders: []*auth.OIDC{oidcClient}, ProxyJWT: proxyJWT}
 	router, err := New(store, logger, config)
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := func(router http.Handler, method, path, bearer string, assertions ...string) *httptest.ResponseRecorder {
 		input := httptest.NewRequest(method, path, nil)
+		if path == "/api/auth/oidc/start" {
+			input.Body = io.NopCloser(strings.NewReader(`{"provider":"fixture"}`))
+		}
 		if bearer != "" {
 			input.Header.Set("Authorization", "Bearer "+bearer)
 		}
@@ -110,7 +113,7 @@ func TestProxyJWTLogin(t *testing.T) {
 	}
 	valid := sign(claims, jwt.SigningMethodRS256, key)
 	status := request(router, http.MethodGet, "/api/auth/status", "")
-	if !strings.Contains(status.Body.String(), `"oidc":true`) || strings.Contains(status.Body.String(), `"proxyJWT":true`) {
+	if !strings.Contains(status.Body.String(), `"id":"fixture"`) || strings.Contains(status.Body.String(), `"proxyJWT":true`) {
 		t.Fatalf("expected OIDC fallback: %s", status.Body.String())
 	}
 	check(request(router, http.MethodPost, "/api/auth/oidc/start", ""), http.StatusOK)
@@ -168,7 +171,7 @@ func TestProxyJWTLogin(t *testing.T) {
 	}
 
 	proxyOnlyConfig := config
-	proxyOnlyConfig.OIDC = nil
+	proxyOnlyConfig.OIDCProviders = nil
 	proxyOnly, err := New(store, logger, proxyOnlyConfig)
 	if err != nil {
 		t.Fatal(err)

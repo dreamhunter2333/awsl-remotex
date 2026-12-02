@@ -10,10 +10,10 @@ All responses use JSON except successful `204 No Content` operations. Error resp
 | --- | --- | --- |
 | `GET` | `/api/health` | Process liveness / 进程存活检查 |
 | `GET` | `/api/ready` | SQLite, `guacd`, and Guacamole readiness / SQLite、`guacd` 与 Guacamole 就绪检查 |
-| `GET` | `/api/auth/status` | Authentication state, `oidc`, `proxyJWT` when proxy login is selected, `sessionIdleSeconds`, and `sessionExpiresInMs` for active JWTs / 认证状态、登录方式、空闲超时秒数与有效 JWT 剩余毫秒数 |
+| `GET` | `/api/auth/status` | Authentication state, `password`, `oidcProviders` (each with `id` and `name`), `proxyJWT` when selected, and session timing / 认证状态、登录方式与会话超时信息 |
 | `POST` | `/api/auth/login` | Accepts `{"username":"...","password":"..."}` and returns `{"token":"<JWT>"}` / 密码登录并返回 JWT |
-| `POST` | `/api/auth/oidc/start` | Returns the authorization URL, state, nonce, and PKCE verifier / 获取授权地址和回调校验参数 |
-| `POST` | `/api/auth/oidc/exchange` | Accepts `code`, `verifier` and `nonce`, then returns `{"token":"<JWT>"}` / 验证 OIDC 登录并返回 JWT |
+| `POST` | `/api/auth/oidc/start` | Accepts `{"provider":"<id>"}` and returns the authorization URL, callback URL, issuer, state, nonce, and PKCE verifier / 获取指定提供方的授权地址和回调校验参数 |
+| `POST` | `/api/auth/oidc/exchange` | Accepts `provider`, `callbackUrl`, `code`, `verifier`, and `nonce`, then returns `{"token":"<JWT>"}` / 验证 OIDC 登录并返回 JWT |
 | `POST` | `/api/auth/tunnel` | Exchanges the current Bearer JWT for `{"token":"<tunnel JWT>"}` / 用会话 JWT 换取一次性隧道 JWT |
 | `POST` | `/api/auth/session` | Verifies the configured proxy header and returns `{"token":"<JWT>"}` / 验证代理请求头里的签名 JWT，并签发会话 JWT |
 | `DELETE` | `/api/auth/session` | Revokes the current Bearer JWT session / 撤销当前 JWT 会话 |

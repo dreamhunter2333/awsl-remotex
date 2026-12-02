@@ -29,11 +29,23 @@ func TestOIDCRejectsInsecureDiscoveryRedirect(t *testing.T) {
 	defer issuer.Close()
 
 	_, err := NewOIDC(oidc.ClientContext(t.Context(), issuer.Client()), OIDCConfig{
-		Issuer: issuer.URL, ClientID: "remotex", ClientSecret: "client-secret",
-		RedirectURL: "https://remotex.example.test/auth/callback",
+		ID: "fixture", Issuer: issuer.URL, ClientID: "remotex", ClientSecret: "client-secret",
+		RedirectURL: "https://remotex.example.test/auth/callback/fixture",
 	})
 	if err == nil || !strings.Contains(err.Error(), "OIDC redirects must use HTTPS") {
 		t.Fatalf("expected HTTPS redirect error, got %v", err)
+	}
+}
+
+func TestOIDCRequiresProviderCallbackPath(t *testing.T) {
+	for _, path := range []string{"/auth/callback", "/auth/callback/other"} {
+		_, err := NewOIDC(t.Context(), OIDCConfig{
+			ID: "fixture", Issuer: "https://auth.example.test",
+			RedirectURL: "https://remotex.example.test" + path,
+		})
+		if err == nil || !strings.Contains(err.Error(), "HTTPS URL for /auth/callback/fixture") {
+			t.Fatalf("expected provider-specific callback error for %s, got %v", path, err)
+		}
 	}
 }
 
@@ -99,8 +111,8 @@ func TestOIDCVerifiesProviderJWTAndPKCE(t *testing.T) {
 	issuer = provider.URL
 
 	client, err := NewOIDC(oidc.ClientContext(context.Background(), provider.Client()), OIDCConfig{
-		Issuer: issuer, ClientID: clientID, ClientSecret: clientSecret,
-		RedirectURL: "https://remotex.example.test/auth/callback",
+		ID: "fixture", Issuer: issuer, ClientID: clientID, ClientSecret: clientSecret,
+		RedirectURL: "https://remotex.example.test/auth/callback/fixture",
 	})
 	if err != nil {
 		t.Fatal(err)

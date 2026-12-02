@@ -38,12 +38,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	discoveryCtx, cancelDiscovery := context.WithTimeout(ctx, 10*time.Second)
-	oidcClient, err := auth.NewOIDC(discoveryCtx, auth.OIDCConfig{
-		Issuer: settings.OIDCIssuer, ClientID: settings.OIDCClientID,
-		ClientSecret: settings.OIDCClientSecret, RedirectURL: settings.OIDCRedirectURL,
-	})
-	cancelDiscovery()
+	oidcProviders, err := auth.NewOIDCProviders(ctx, settings.OIDCProviders)
 	if err != nil {
 		logger.Error("configure OIDC", "error", err)
 		os.Exit(1)
@@ -83,7 +78,7 @@ func main() {
 		GuacdTester:        guacdTester,
 		AuthUsername:       settings.AuthUsername,
 		AuthPassword:       settings.AuthPassword,
-		OIDC:               oidcClient,
+		OIDCProviders:      oidcProviders,
 		ProxyJWT:           proxyJWT,
 		SessionIdleTimeout: settings.SessionIdleTimeout,
 	})

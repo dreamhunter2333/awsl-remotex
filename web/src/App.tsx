@@ -230,7 +230,7 @@ export default function App() {
     return <LoadingScreen message={error || t("checkingAuthentication")} error={Boolean(error)} />
   }
   if (!authStatus.authenticated) {
-    return <LoginScreen onAuthenticated={finishLogin} oidc={authStatus.oidc} proxyJWT={authStatus.proxyJWT} callbackError={error || (oidcCallbackFailed ? t("oidcLoginFailed") : undefined)} />
+    return <LoginScreen onAuthenticated={finishLogin} password={authStatus.password} providers={authStatus.oidcProviders} proxyJWT={authStatus.proxyJWT} callbackError={error || (oidcCallbackFailed ? t("oidcLoginFailed") : undefined)} />
   }
 
   return (

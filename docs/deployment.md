@@ -26,9 +26,9 @@ Helm can generate and retain these values in a Kubernetes Secret. The examples s
 
 ## Docker Compose
 
-Docker with Compose v2 or later is required. Use the standalone `compose.yaml` and `.env` examples in the root [README](../README.md) or [中文 README](../README.zh-CN.md). A normal deployment pulls published images and does not require the source repository. For a new installation, initialize the empty data directory for the image's non-root `awsl` user before starting:
+Docker with Compose 2.24 or later is required. Use the standalone `compose.yaml` and `.env` examples in the root [README](../README.md) or [中文 README](../README.zh-CN.md). A normal deployment pulls published images and does not require the source repository. For a new installation, initialize the empty data directory for the image's non-root `awsl` user before starting:
 
-需要 Docker 和 Compose v2 或更高版本。普通部署直接使用根目录 [README](../README.zh-CN.md) 中的 `compose.yaml` 与 `.env` 示例拉取发布镜像，无需克隆源码。首次部署时，先为空的数据目录设置镜像内非 root 用户 `awsl` 的访问权限：
+需要 Docker 和 Compose 2.24 或更高版本。普通部署直接使用根目录 [README](../README.zh-CN.md) 中的 `compose.yaml` 与 `.env` 示例拉取发布镜像，无需克隆源码。首次部署时，先为空的数据目录设置镜像内非 root 用户 `awsl` 的访问权限：
 
 ```bash
 docker compose pull
@@ -228,20 +228,23 @@ RemoteX verifies the RS256 signature with the configured HTTPS JWKS and checks t
 
 ### Tinyauth (OpenID Connect)
 
-Register a confidential client in [Tinyauth](https://tinyauth.app/docs/guides/oidc/) and allow the exact callback URL below. Add these variables to the RemoteX service environment. The repository's Compose file reads them from `.env`.
+Register a client with a secret in Tinyauth and allow the exact callback URL. Pass the variables below to the RemoteX service. With the supplied Compose file, put them in `.env.oidc` next to `compose.yaml`.
 
-在 Tinyauth 中创建一个有客户端密钥的 OIDC 客户端，登记下方的完整回调地址。将这四项传入 RemoteX 服务环境。仓库自带的 Compose 可直接从 `.env` 读取。
+在 Tinyauth 中创建一个有客户端密钥的 OIDC 客户端，登记完整回调地址。将以下变量传入 RemoteX 服务环境。使用提供的 Compose 时，将它们写入 `compose.yaml` 同目录下的 `.env.oidc`。
 
 ```dotenv
-OIDC_ISSUER=https://auth.example.com
-OIDC_CLIENT_ID=remotex
-OIDC_CLIENT_SECRET=replace-with-the-oidc-client-secret
-OIDC_REDIRECT_URL=https://remotex.example.com/auth/callback
+OIDC_PROVIDERS_TINYAUTH_NAME=Tinyauth
+OIDC_PROVIDERS_TINYAUTH_ISSUER=https://auth.example.com
+OIDC_PROVIDERS_TINYAUTH_CLIENT_ID=remotex
+OIDC_PROVIDERS_TINYAUTH_CLIENT_SECRET=replace-with-the-oidc-client-secret
+OIDC_PROVIDERS_TINYAUTH_REDIRECT_URL=https://remotex.example.com/auth/callback/tinyauth
 ```
 
-Use the browser's RemoteX sign-in button to start OIDC. RemoteX verifies the provider's ID token and issues its own Bearer JWT. OIDC mode uses the provider for login. Keep the RemoteX route reachable for the login screen and callback so the browser can complete the flow.
+For each additional provider, use a distinct segment such as `WORK_SSO`. RemoteX derives the provider ID `work-sso` from it. Set the optional `_NAME` to customize the sign-in button. Use `/auth/callback/<id>` as the HTTPS callback path and the same origin as the login page. If `AUTH_PASSWORD` is configured, password sign-in appears above the provider buttons.
 
-用 RemoteX 的登录按钮发起 OIDC。RemoteX 验证签发方的 ID Token 后签发自己的 Bearer JWT。OIDC 模式的登录由签发方处理，浏览器需要能直接访问 RemoteX 的登录页和回调。
+新增提供方时，用 `WORK_SSO` 等不同的中间段。RemoteX 将它转为提供方 ID `work-sso`。`_NAME` 可选，用于自定义按钮文字。HTTPS 回调路径统一为 `/auth/callback/<id>`，与登录页同源。配置 `AUTH_PASSWORD` 后，密码表单显示在提供方按钮上方。
+
+When upgrading, register the new callback in the provider and replace `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_REDIRECT_URL` in the same rollout. / 升级时，先在提供方登记新回调，再在同一次部署中用新变量替换这四个旧变量。
 
 ## Health checks / 健康检查
 

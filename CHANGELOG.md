@@ -2,6 +2,11 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.34 - 2026-12-03
+
+- Offer password sign-in and named OIDC providers together on the sign-in page.
+- Configure each OIDC provider with `OIDC_PROVIDERS_<ID>_*` variables and register `/auth/callback/<id>` as its callback path.
+
 ## v0.2.33 - 2026-12-02
 
 - Add optional automatic sign-in after a reverse proxy provides a signed JWT. RemoteX verifies the assertion with configured JWKS and issues its own session.

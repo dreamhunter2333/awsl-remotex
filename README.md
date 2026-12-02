@@ -19,7 +19,7 @@ Awsl RemoteX intentionally does not include recording, playback, approval workfl
 
 ## Docker Compose
 
-Docker with Compose v2 or later is required. A normal deployment does not require the source repository. Create a directory and save this as `compose.yaml`:
+Docker with Compose 2.24 or later is required. A normal deployment does not require the source repository. Create a directory and save this as `compose.yaml`:
 
 ```yaml
 services:
@@ -29,13 +29,12 @@ services:
       - "8080:8080"
     volumes:
       - ./data:/app/data
+    env_file:
+      - path: .env.oidc
+        required: false
     environment:
       AUTH_USERNAME: ${AUTH_USERNAME:-admin}
       AUTH_PASSWORD: ${AUTH_PASSWORD:-}
-      OIDC_ISSUER: ${OIDC_ISSUER:-}
-      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
-      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-      OIDC_REDIRECT_URL: ${OIDC_REDIRECT_URL:-}
       PROXY_JWT_AUTH_ENABLED: ${PROXY_JWT_AUTH_ENABLED:-false}
       PROXY_JWT_AUTH_HEADER: ${PROXY_JWT_AUTH_HEADER:-}
       PROXY_JWT_AUTH_ISSUER: ${PROXY_JWT_AUTH_ISSUER:-}
