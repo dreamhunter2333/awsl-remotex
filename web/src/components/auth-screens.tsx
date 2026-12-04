@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react"
-import { ArrowUpRight, KeyRound } from "lucide-react"
+import { KeyRound, LoaderCircle } from "lucide-react"
 
 import { PreferenceControls } from "@/components/preference-controls"
 import { Button } from "@/components/ui/button"
@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input"
 import { api, startOIDC, type OIDCProvider } from "@/lib/api"
 import { usePreferences } from "@/lib/preferences"
 import { cn } from "@/lib/utils"
+
+const loginButtonClass = "h-11 text-sm font-semibold shadow-none [[data-theme=light]_&]:bg-[var(--accent-hover)] [[data-theme=light]_&]:hover:bg-[color-mix(in_srgb,var(--accent-hover)_88%,black)]"
 
 export function LoadingScreen({ message, error }: { message: string; error: boolean }) {
   return (
@@ -52,52 +54,63 @@ export function LoginScreen({ onAuthenticated, password, providers, proxyJWT, ca
   }
 
   return (
-    <main className="flex min-h-dvh flex-col bg-[var(--background)] text-[var(--foreground)]">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--panel)] px-4">
-        <span className="flex-1 text-sm font-semibold tracking-[-0.025em]">Awsl RemoteX</span>
+    <main className="app-shell flex min-h-dvh flex-col bg-[var(--background)] text-[var(--foreground)]">
+      <header className="flex h-12 shrink-0 items-center justify-end gap-2 px-4">
         <PreferenceControls />
       </header>
-      <div className="grid flex-1 place-items-center bg-[radial-gradient(ellipse_at_50%_15%,var(--accent-soft),transparent_65%)] px-5 py-8 sm:py-12">
-        <section aria-labelledby="login-title" className="w-full min-w-0 max-w-[25rem] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-5 shadow-[0_18px_55px_-26px_var(--shadow)] sm:p-8">
-          <div className="mb-6 flex items-center gap-3.5">
-            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]">
-              <KeyRound className="size-5" />
-            </span>
-            <h1 id="login-title" className="text-[26px] leading-tight font-bold tracking-[-0.025em]">{t("signIn")}</h1>
+      <div className="grid flex-1 place-items-center px-6 pt-6 pb-14">
+        <section aria-labelledby="login-title" className="w-full min-w-0 max-w-[21rem]">
+          <div className="mb-7 flex flex-col items-center gap-3 text-center">
+            <img src="/icon.svg" alt="" width={40} height={40} className="rounded-[10px] ring-1 ring-[var(--border-strong)]" />
+            <h1 id="login-title" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] text-balance">{t("signInTitle")}</h1>
           </div>
           {showPassword && (
             <form onSubmit={login} className="grid gap-3.5">
               <div className="grid gap-1.5">
                 <label htmlFor="login-username" className="text-sm font-medium">{t("username")}</label>
-                <Input id="login-username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required className="h-11 text-base" />
+                <Input id="login-username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off"
+                  spellCheck={false} enterKeyHint="next" required className="h-11 border-[var(--border-strong)] text-base shadow-none" />
               </div>
               <div className="grid gap-1.5">
                 <label htmlFor="login-password" className="text-sm font-medium">{t("password")}</label>
-                <Input id="login-password" name="password" type="password" autoComplete="current-password" enterKeyHint="go" required className="h-11 text-base" />
+                <Input id="login-password" name="password" type="password" autoComplete="current-password"
+                  enterKeyHint="go" required className="h-11 border-[var(--border-strong)] text-base shadow-none" />
               </div>
-              <Button type="submit" className="mt-1 h-11 text-sm" disabled={pending !== undefined}>
+              <Button type="submit" className={cn(loginButtonClass, "mt-1")} disabled={pending !== undefined}>
                 {pending === "password" ? t("signingIn") : t("signIn")}
               </Button>
             </form>
           )}
-          {showPassword && providerOptions.length > 0 && (
-            <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--border)] after:h-px after:flex-1 after:bg-[var(--border)]">
-              {t("orSignInWith")}
-            </div>
-          )}
           {providerOptions.length > 0 && (
-            <div className="grid gap-2">
-              {providerOptions.map(({ id, name }) => (
-                <Button key={id} type="button" variant="outline" className="h-auto min-h-11 justify-between py-2.5 text-left text-sm whitespace-normal"
-                  disabled={pending !== undefined} onClick={() => void authenticate(`oidc-${id}`, () => startOIDC(id))}>
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{pending === `oidc-${id}` ? t("signingIn") : t("signInWithProvider", { provider: name })}</span>
-                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-[var(--muted)]" />
-                </Button>
-              ))}
+            <div>
+              {showPassword && (
+                <p id="provider-options-label" className="my-4 flex items-center gap-3 text-xs text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--border-strong)] after:h-px after:flex-1 after:bg-[var(--border-strong)]">
+                  {t("orSignInWith")}
+                </p>
+              )}
+              <ul aria-labelledby={showPassword ? "provider-options-label" : undefined} className="grid gap-2.5">
+                {providerOptions.map(({ id, name }) => {
+                  const method = `oidc-${id}`
+                  const signingIn = pending === method
+                  return (
+                    <li key={id} className="min-w-0">
+                      <Button type="button" variant="outline"
+                        aria-busy={signingIn || undefined}
+                        className="h-auto min-h-11 w-full bg-[var(--panel)] px-3 py-2 text-center text-sm whitespace-normal shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0"
+                        disabled={pending !== undefined} onClick={() => void authenticate(method, () => startOIDC(id))}>
+                        {signingIn
+                          ? <LoaderCircle aria-hidden="true" className="size-4 shrink-0 text-[var(--accent)] motion-safe:animate-spin" />
+                          : <KeyRound aria-hidden="true" className="size-4 shrink-0 text-[var(--muted)]" />}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{t("signInWithProvider", { provider: name })}</span>
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
           )}
           {proxyJWT && (
-            <Button type="button" className="h-11 w-full text-sm" disabled={pending !== undefined}
+            <Button type="button" className={cn(loginButtonClass, "w-full")} disabled={pending !== undefined}
               onClick={() => void authenticate("proxy", onAuthenticated)}>
               {pending === "proxy" ? t("signingIn") : t("signIn")}
             </Button>

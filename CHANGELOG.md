@@ -2,6 +2,10 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.35 - 2026-12-04
+
+- Refresh the sign-in page and give each OIDC provider its own full-width button with a centered icon and label.
+
 ## v0.2.34 - 2026-12-03
 
 - Offer password sign-in and named OIDC providers together on the sign-in page.
