@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { api, completeOIDC } from "./api"
+import { api, completeOIDC, lastOIDCProvider } from "./api"
 
 beforeEach(() => {
   const storage = new Map<string, string>()
@@ -57,6 +57,10 @@ it("exchanges the OIDC code once and removes it from the browser URL", async () 
   expect(localStorage.getItem("awsl-remotex.oidc-provider")).toBe("fixture")
   expect(localStorage.getItem("awsl-remotex.jwt")).toBeNull()
   expect(window.location.pathname + window.location.search).toBe("/")
+  const status = { required: true, authenticated: false, password: true, oidcProviders: [{ id: "fixture", name: "Fixture" }], sessionIdleSeconds: 60 }
+  expect(lastOIDCProvider(status)).toBe("fixture")
+  localStorage.removeItem("awsl-remotex.oidc-provider")
+  expect(lastOIDCProvider(status)).toBeUndefined()
 
   for (const callback of [
     "/auth/callback/fixture?code=another-code&state=wrong",
@@ -68,6 +72,13 @@ it("exchanges the OIDC code once and removes it from the browser URL", async () 
     await expect(completeOIDC()).rejects.toThrow("Invalid OIDC callback")
   }
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it("keeps the last OIDC provider across proxy JWT exchanges", async () => {
+  localStorage.setItem("awsl-remotex.oidc-provider", "fixture")
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ token: "proxy.jwt" })))
+  await api.loginProxyJWT(new AbortController().signal)
+  expect(localStorage.getItem("awsl-remotex.oidc-provider")).toBe("fixture")
 })
 
 it("does not discard a newer JWT when an older request fails", async () => {

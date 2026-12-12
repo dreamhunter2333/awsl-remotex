@@ -82,7 +82,7 @@ export default function App() {
       if (signal.aborted) return
       status = await api.authStatus(signal)
       if (signal.aborted) return
-      const canResume = !status.authenticated && !callback && (mode === "manual" || !api.signedOut())
+      const canResume = !status.authenticated && !callback && (mode === "manual" || !api.autoLoginPaused())
       if (canResume && status.proxyJWT) {
         await api.loginProxyJWT(signal)
         if (signal.aborted) return

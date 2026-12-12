@@ -77,11 +77,11 @@ export interface ConnectionTest {
 const sessionKey = "awsl-remotex.jwt"
 const oidcKey = "awsl-remotex.oidc"
 const providerKey = "awsl-remotex.oidc-provider"
-const signedOutKey = "awsl-remotex.signed-out"
+const pauseAutoLoginKey = "awsl-remotex.pause-auto-login"
 let oidcCallback: Promise<boolean> | undefined
 
 export function lastOIDCProvider(status: AuthStatus) {
-  const id = sessionStorage.getItem(providerKey) ?? readLocalStorage(providerKey)
+  const id = readLocalStorage(providerKey)
   return status.oidcProviders.find((provider) => provider.id === id)?.id
 }
 
@@ -116,13 +116,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>
 }
 
-async function signIn(path: string, input?: object, signal?: AbortSignal, provider = "") {
+async function signIn(path: string, input?: object, signal?: AbortSignal) {
   const result = await request<{ token: string } | undefined>(path, { method: "POST", body: JSON.stringify(input), signal })
   if (!result || signal?.aborted) return
   sessionStorage.setItem(sessionKey, result.token)
-  sessionStorage.setItem(providerKey, provider)
-  writeLocalStorage(providerKey, provider || null)
-  sessionStorage.removeItem(signedOutKey)
+  sessionStorage.removeItem(pauseAutoLoginKey)
 }
 
 interface OIDCAuthorization {
@@ -134,7 +132,7 @@ interface OIDCAuthorization {
 }
 
 export async function startOIDC(provider: string, signal?: AbortSignal) {
-  sessionStorage.setItem(providerKey, "")
+  sessionStorage.setItem(pauseAutoLoginKey, "1")
   const { url, ...authorization } = await request<OIDCAuthorization & { url: string }>(
     "/api/auth/oidc/start", { method: "POST", body: JSON.stringify({ provider }), signal },
   )
@@ -154,7 +152,7 @@ export function completeOIDC() {
     const callback = window.location.origin + window.location.pathname
     const stored = sessionStorage.getItem(oidcKey)
     sessionStorage.removeItem(oidcKey)
-    sessionStorage.setItem(providerKey, "")
+    sessionStorage.setItem(pauseAutoLoginKey, "1")
     window.history.replaceState(null, "", "/")
     const authorization = stored ? JSON.parse(stored) as OIDCAuthorization & { provider: string; returnUrl?: string } : undefined
     const code = parameters.get("code")
@@ -165,7 +163,8 @@ export function completeOIDC() {
       throw new Error("Invalid OIDC callback")
     }
     const { provider, callbackUrl, verifier, nonce } = authorization
-    await signIn("/api/auth/oidc/exchange", { code, provider, callbackUrl, verifier, nonce }, undefined, provider)
+    await signIn("/api/auth/oidc/exchange", { code, provider, callbackUrl, verifier, nonce })
+    writeLocalStorage(providerKey, provider)
     if (authorization.returnUrl?.startsWith(window.location.origin + "/")) {
       window.history.replaceState(null, "", authorization.returnUrl)
     }
@@ -176,15 +175,17 @@ export function completeOIDC() {
 
 export const api = {
   authStatus: (signal?: AbortSignal) => request<AuthStatus>("/api/auth/status", { signal }),
-  login: (username: string, password: string) => signIn("/api/auth/login", { username, password }),
-  signedOut: () => sessionStorage.getItem(signedOutKey) === "1",
+  login: async (username: string, password: string) => {
+    await signIn("/api/auth/login", { username, password })
+    writeLocalStorage(providerKey, null)
+  },
+  autoLoginPaused: () => sessionStorage.getItem(pauseAutoLoginKey) === "1",
   loginProxyJWT: (signal: AbortSignal) => signIn("/api/auth/session", undefined, signal),
   logout: async () => {
     await request<void>("/api/auth/session", { method: "DELETE", signal: AbortSignal.timeout(10_000) })
     sessionStorage.removeItem(sessionKey)
-    sessionStorage.removeItem(providerKey)
     writeLocalStorage(providerKey, null)
-    sessionStorage.setItem(signedOutKey, "1")
+    sessionStorage.setItem(pauseAutoLoginKey, "1")
   },
   tunnelTicket: async (signal: AbortSignal) => {
     if (!globalThis.sessionStorage?.getItem(sessionKey)) return undefined
