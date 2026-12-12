@@ -13,6 +13,7 @@ services:
         required: false
     environment:
       AUTH_USERNAME: ${AUTH_USERNAME:-admin}
+      AUTH_SESSION_TTL: ${AUTH_SESSION_TTL:-8h}
       AUTH_PASSWORD: ${AUTH_PASSWORD:-}
       PROXY_JWT_AUTH_ENABLED: ${PROXY_JWT_AUTH_ENABLED:-false}
       PROXY_JWT_AUTH_HEADER: ${PROXY_JWT_AUTH_HEADER:-}

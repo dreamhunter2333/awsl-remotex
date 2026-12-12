@@ -2,6 +2,12 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.39 - 2026-12-12
+
+- Resume sign-in with the last successful OIDC provider when a session expires or the app reopens. Signing out clears the preference.
+- Revalidate the reverse proxy JWT on expiry and reconnect eligible remote tabs after sign-in.
+- Configure the RemoteX login lifetime with `AUTH_SESSION_TTL` (default `8h`). A proxy session still cannot outlive its upstream JWT.
+
 ## v0.2.38 - 2026-12-12
 
 - Restore RDP connections to self-signed hosts by default. Select “Verify RDP certificate” only when you want strict verification for an asset. See the [upgrade notes](docs/operations.md).

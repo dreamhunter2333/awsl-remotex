@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { api, completeOIDC } from "./api"
+
+beforeEach(() => {
+  const storage = new Map<string, string>()
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  })
+})
 
 afterEach(() => {
   sessionStorage.clear()
@@ -18,7 +27,9 @@ it("uses the login JWT for API and tunnel requests and clears it on logout", asy
     .mockResolvedValueOnce(Response.json({ authenticated: false }))
   vi.stubGlobal("fetch", fetch)
 
+  localStorage.setItem("awsl-remotex.oidc-provider", "fixture")
   await api.login("operator", "password")
+  expect(localStorage.getItem("awsl-remotex.oidc-provider")).toBeNull()
   await api.listAssets()
   await expect(api.tunnelTicket(new AbortController().signal)).resolves.toBe("tunnel.jwt")
   await api.logout()
@@ -43,6 +54,8 @@ it("exchanges the OIDC code once and removes it from the browser URL", async () 
     body: JSON.stringify({ code: "one-time-code", provider: "fixture", callbackUrl: authorization.callbackUrl, verifier: "verifier", nonce: "nonce" }),
   }))
   expect(sessionStorage.getItem("awsl-remotex.jwt")).toBe("oidc.jwt")
+  expect(localStorage.getItem("awsl-remotex.oidc-provider")).toBe("fixture")
+  expect(localStorage.getItem("awsl-remotex.jwt")).toBeNull()
   expect(window.location.pathname + window.location.search).toBe("/")
 
   for (const callback of [
