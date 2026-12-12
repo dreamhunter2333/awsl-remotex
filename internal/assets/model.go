@@ -47,7 +47,7 @@ type Settings struct {
 }
 
 type RDPSettings struct {
-	IgnoreCert bool `json:"ignoreCert,omitempty"`
+	IgnoreCert *bool `json:"ignoreCert,omitempty"`
 }
 
 type VNCSettings struct {
@@ -91,7 +91,7 @@ func (input *Input) Normalize() error {
 	if input.CredentialType == "private-key" && input.Protocol != "ssh" {
 		return InputError("private-key credentials are only supported for SSH")
 	}
-	if input.Protocol != "rdp" || (input.Settings.RDP != nil && !input.Settings.RDP.IgnoreCert) {
+	if input.Protocol != "rdp" || (input.Settings.RDP != nil && input.Settings.RDP.IgnoreCert == nil) {
 		input.Settings.RDP = nil
 	}
 	if input.Protocol != "vnc" {

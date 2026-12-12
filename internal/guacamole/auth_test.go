@@ -48,11 +48,18 @@ func TestConnectionParametersVNCDefaults(t *testing.T) {
 
 func TestRDPCertificateVerification(t *testing.T) {
 	asset := assets.Asset{Protocol: "rdp"}
-	if ConnectionParameters(asset, credential.Value{}, "dark")["ignore-cert"] != "false" {
-		t.Fatal("certificate verification must be enabled by default")
-	}
-	asset.Settings.RDP = &assets.RDPSettings{IgnoreCert: true}
-	if ConnectionParameters(asset, credential.Value{}, "dark")["ignore-cert"] != "true" {
-		t.Fatal("ignored explicit certificate exception")
+	for _, tc := range []struct {
+		settings *assets.RDPSettings
+		want     string
+	}{
+		{nil, "true"},
+		{&assets.RDPSettings{}, "true"},
+		{&assets.RDPSettings{IgnoreCert: new(true)}, "true"},
+		{&assets.RDPSettings{IgnoreCert: new(false)}, "false"},
+	} {
+		asset.Settings.RDP = tc.settings
+		if got := ConnectionParameters(asset, credential.Value{}, "dark")["ignore-cert"]; got != tc.want {
+			t.Fatalf("RDP settings %+v: ignore-cert = %s, want %s", tc.settings, got, tc.want)
+		}
 	}
 }

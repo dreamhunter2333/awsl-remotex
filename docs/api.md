@@ -41,7 +41,7 @@ Writable requests use:
 - `credentialType`: `prompt`, `password`, or `private-key`; private keys are SSH-only.
 - `private-key` requests use `privateKey` and optional `passphrase`.
 - Tests and updates reuse saved credentials when secret fields are blank and the protocol, host, port, username and credential type are unchanged. Supply the passphrase with a replacement key. An empty passphrase on a new key means no passphrase. Switching to `prompt` removes the saved credential.
-- RDP verifies certificates unless `settings.rdp.ignoreCert` is explicitly true. / RDP 默认校验证书，仅在可信网络中按需设置 `settings.rdp.ignoreCert`。
+- RDP skips certificate verification by default. Set `settings.rdp.ignoreCert` to `false` to require verification. / RDP 默认跳过证书验证，设置 `settings.rdp.ignoreCert` 为 `false` 可启用严格校验。
 - Responses never include credential plaintext; they expose `credentialType` and `credentialConfigured`.
 - VNC assets may opt into `settings.vnc.encodings` (`tight`), `settings.vnc.colorDepth` (`8`, `16`, `24`, or `32`), `settings.vnc.cursor` (`remote`), `settings.vnc.clipboardEncoding` (`UTF-8`), and `settings.vnc.wheelDirection` (`reverse`). Wheel direction is applied in the browser. Omit `settings.vnc` to keep all defaults. / VNC 资产可按需设置 `settings.vnc.encodings`（`tight`）、`settings.vnc.colorDepth`（`8`、`16`、`24` 或 `32`）、`settings.vnc.cursor`（`remote`）、`settings.vnc.clipboardEncoding`（`UTF-8`）和 `settings.vnc.wheelDirection`（`reverse`）。滚轮方向由浏览器处理；省略 `settings.vnc` 时保留全部默认行为。
 - Because updates replace the full asset, preserve the returned `settings` value unless the override should be removed. / 更新会完整替换资产；除非需要删除覆盖参数，否则应保留响应中的 `settings`。

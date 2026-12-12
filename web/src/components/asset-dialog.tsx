@@ -173,7 +173,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
           )}
           {protocol === "rdp" && (
             <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
-              <input type="checkbox" name="ignoreCert" defaultChecked={asset?.settings?.rdp?.ignoreCert} />
+              <input type="checkbox" name="ignoreCert" defaultChecked={asset?.settings?.rdp?.ignoreCert ?? true} />
               {t("ignoreCert")}
             </label>
           )}
@@ -282,7 +282,7 @@ function readInput(form: HTMLFormElement, protocol: Protocol, credentialType: Cr
     privateKey: String(values.get("privateKey") || ""),
     passphrase: String(values.get("passphrase") || ""),
   }
-  if (protocol === "rdp" && values.has("ignoreCert")) input.settings = { rdp: { ignoreCert: true } }
+  if (protocol === "rdp") input.settings = { rdp: { ignoreCert: values.has("ignoreCert") } }
   if (protocol !== "vnc" || !customVNCSettings) return input
 
   const encodings = String(values.get("vncEncodings") || "default")
