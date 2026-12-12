@@ -132,7 +132,6 @@ interface OIDCAuthorization {
 }
 
 export async function startOIDC(provider: string, signal?: AbortSignal) {
-  sessionStorage.setItem(pauseAutoLoginKey, "1")
   const { url, ...authorization } = await request<OIDCAuthorization & { url: string }>(
     "/api/auth/oidc/start", { method: "POST", body: JSON.stringify({ provider }), signal },
   )
@@ -141,6 +140,7 @@ export async function startOIDC(provider: string, signal?: AbortSignal) {
     throw new Error("OIDC callback must use the current origin")
   }
   sessionStorage.setItem(oidcKey, JSON.stringify({ provider, ...authorization, returnUrl: window.location.href }))
+  sessionStorage.setItem(pauseAutoLoginKey, "1")
   window.location.assign(url)
 }
 

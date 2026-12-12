@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { api, completeOIDC, lastOIDCProvider } from "./api"
+import { api, completeOIDC, lastOIDCProvider, startOIDC } from "./api"
 
 beforeEach(() => {
   const storage = new Map<string, string>()
@@ -72,6 +72,12 @@ it("exchanges the OIDC code once and removes it from the browser URL", async () 
     await expect(completeOIDC()).rejects.toThrow("Invalid OIDC callback")
   }
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it("allows another automatic sign-in after an OIDC start request fails", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
+  await expect(startOIDC("fixture")).rejects.toThrow("offline")
+  expect(api.autoLoginPaused()).toBe(false)
 })
 
 it("keeps the last OIDC provider across proxy JWT exchanges", async () => {
