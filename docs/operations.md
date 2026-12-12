@@ -56,7 +56,7 @@ Do not merge files from different SQLite backups or copy only the `.db` file whi
 
 ## Upgrade notes / 升级注意事项
 
-- RDP now verifies certificates for existing and new connections. Use a trusted certificate or explicitly enable the per-asset exception on a trusted network. / RDP 新旧连接均默认校验证书。请使用可信证书，或仅在可信网络中为特定资产开启跳过验证。
+- v0.2.37 restores the RDP default of skipping certificate verification. v0.2.36 did not persist an unchecked “Skip RDP certificate verification” option. To require verification, clear it and save each affected asset after upgrading. / v0.2.37 恢复默认跳过 RDP 证书验证。v0.2.36 未保存取消勾选的状态。如需严格校验，请在升级后逐个取消勾选“跳过 RDP 证书验证”并保存。
 - Re-enter saved credentials when changing the protocol, host, port or username. / 修改协议、主机、端口或用户名时，需要重新输入凭据。
 - Password sign-in preserves spaces. A whitespace-only `AUTH_PASSWORD` prevents startup. / 登录密码保留首尾空格。仅填写空白字符时服务会拒绝启动。
 

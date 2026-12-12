@@ -21,7 +21,7 @@ function fixtureAsset(protocol: Protocol, password: string = protocols[protocol]
     credentialType: "password",
     settings: protocol === "vnc" ? {
       vnc: { encodings: "tight", colorDepth: 16, cursor: "remote", wheelDirection: "reverse", clipboardEncoding: "UTF-8" },
-    } : protocol === "rdp" ? { rdp: { ignoreCert: true } } : {},
+    } : {},
   }
 }
 
@@ -460,11 +460,38 @@ test("VNC and RDP tabs keep their sessions when switching or closing a tab", asy
   }
 })
 
+test("RDP accepts a self-signed certificate by default and persists strict verification", async ({ page, request }) => {
+  const headers = await apiSession(request)
+  const asset = fixtureAsset("rdp")
+  const id = await createAsset(request, headers, asset)
+  try {
+    await signIn(page)
+    const edit = assetButton(page, asset.name).locator("..").getByRole("button", { name: "Edit asset" })
+    const dialog = page.getByRole("dialog")
+    const skip = dialog.getByLabel(/Skip RDP certificate verification/)
+    const probe = dialog.getByRole("button", { name: "Test connection" })
+    await edit.click()
+    await expect(skip).toBeChecked()
+    await probe.click()
+    await expect(dialog.getByRole("status")).toContainText("Connected in")
+    await skip.uncheck()
+    await dialog.getByRole("button", { name: "Save changes" }).click()
+    await expect(dialog).toBeHidden()
+    await page.reload()
+    await edit.click()
+    await expect(skip).not.toBeChecked()
+    await probe.click()
+    await expect(dialog.getByRole("status")).toContainText("Connection failed")
+  } finally {
+    await request.delete(`/api/assets/${id}`, { headers })
+  }
+})
+
 async function editAssetProtocol(page: Page, name: string, protocol: "ssh" | "rdp") {
   await assetButton(page, name).locator("..").getByRole("button", { name: "Edit asset" }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: protocol, exact: true }).click()
-  if (protocol === "rdp") await dialog.getByLabel(/Skip RDP certificate verification/).check()
+  if (protocol === "rdp") await expect(dialog.getByLabel(/Skip RDP certificate verification/)).toBeChecked()
   await dialog.getByLabel("Port", { exact: true }).fill(String(protocols[protocol].port))
   await dialog.getByLabel("Connection password").fill(protocols[protocol].password)
   await dialog.getByRole("button", { name: "Save changes" }).click()
