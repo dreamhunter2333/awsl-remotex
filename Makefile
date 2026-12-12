@@ -8,7 +8,9 @@ build:
 	go build ./cmd/server
 
 check:
-	go test ./...
+	go test -race ./...
+	go vet ./...
+	pnpm --dir web test
 	pnpm --dir web build
 
 e2e:

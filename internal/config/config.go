@@ -37,6 +37,10 @@ func Load() (Config, error) {
 	if err != nil || idleTimeout <= 0 {
 		return Config{}, fmt.Errorf("SESSION_IDLE_TIMEOUT must be a positive duration")
 	}
+	password := os.Getenv("AUTH_PASSWORD")
+	if password != "" && strings.TrimSpace(password) == "" {
+		return Config{}, fmt.Errorf("AUTH_PASSWORD cannot contain only whitespace")
+	}
 	proxyJWTEnabled, err := strconv.ParseBool(value("PROXY_JWT_AUTH_ENABLED", "false"))
 	if err != nil {
 		return Config{}, fmt.Errorf("PROXY_JWT_AUTH_ENABLED must be true or false")
@@ -50,7 +54,7 @@ func Load() (Config, error) {
 		DatabasePath:        value("DATABASE_PATH", "data/awsl-remotex.db"),
 		WebDirectory:        value("WEB_DIR", "web/dist"),
 		AuthUsername:        value("AUTH_USERNAME", "admin"),
-		AuthPassword:        os.Getenv("AUTH_PASSWORD"),
+		AuthPassword:        password,
 		OIDCProviders:       providers,
 		ProxyJWTEnabled:     proxyJWTEnabled,
 		ProxyJWTHeader:      os.Getenv("PROXY_JWT_AUTH_HEADER"),

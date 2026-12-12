@@ -32,7 +32,7 @@ func (server *Server) authStatus(writer http.ResponseWriter, request *http.Reque
 		"authenticated":      !server.auth.Required() || !expires.IsZero(),
 		"password":           server.auth.HasPassword(),
 		"oidcProviders":      options,
-		"sessionIdleSeconds": int64(server.sessionIdleTimeout.Seconds()),
+		"sessionIdleSeconds": server.sessionIdleTimeout.Seconds(),
 	}
 	if !expires.IsZero() {
 		status["sessionExpiresInMs"] = max(0, time.Until(expires).Milliseconds())

@@ -25,6 +25,7 @@ cleanup() {
     docker rm -f "$runner" >/dev/null || true
   fi
   compose down --volumes --remove-orphans || true
+  docker image rm "$E2E_APP_IMAGE" "$E2E_TEST_IMAGE" "$project-desktop" >/dev/null 2>&1 || true
   exit "$status"
 }
 trap cleanup EXIT

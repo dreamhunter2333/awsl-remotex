@@ -9,7 +9,7 @@ Use the running service API instead of editing SQLite. Resolve the base URL from
 
 ## Authentication
 
-Call `GET /api/auth/status` first. If `required` is true, authenticate through `POST /api/auth/login` with `{"username":"...","password":"..."}` and retain the returned cookie for all later requests. Read the username from `AWSL_REMOTEX_USERNAME`, falling back to `AUTH_USERNAME` and then `admin`. Read the password from `AWSL_REMOTEX_PASSWORD`, falling back to `AUTH_PASSWORD`; never print credentials or place them directly in a visible command line. Stop and report the requirement if no password is set.
+Call `GET /api/auth/status` first. If `required` and `password` are true, authenticate through `POST /api/auth/login` with `{"username":"...","password":"..."}` and use the returned JSON `token` in the `Authorization: Bearer <token>` header for subsequent requests. Keep the token in memory and never print it. If only external sign-in is available, report that password login is disabled. Read the username from `AWSL_REMOTEX_USERNAME`, falling back to `AUTH_USERNAME` and then `admin`. Read the password from `AWSL_REMOTEX_PASSWORD`, falling back to `AUTH_PASSWORD`; never print credentials or place them directly in a visible command line. Stop and report the requirement if no password is set.
 
 ## Asset operations
 
@@ -31,9 +31,9 @@ Assets use this complete writable shape:
 
 `protocol` must be `ssh`, `rdp`, or `vnc`. An empty group becomes the localized default group. Ports default to 22, 3389, and 5900 respectively when omitted or zero.
 
-`credentialType` must be `prompt`, `password`, or `private-key`; `private-key` is only valid for SSH. Password credentials use `password`. Private-key credentials use `privateKey` and optional `passphrase`. Never print credentials. List responses expose only `credentialType` and `credentialConfigured`, not the stored secret. On update, blank secret fields preserve the existing credential when its type is unchanged; changing to `prompt` removes it.
+`credentialType` must be `prompt`, `password`, or `private-key`; `private-key` is only valid for SSH. Password credentials use `password`. Private-key credentials use `privateKey` and optional `passphrase`. Never print credentials. List responses expose only `credentialType` and `credentialConfigured`, not the stored secret. Testing or updating with blank secrets preserves a credential only for the same protocol, host, port, username and credential type. A replacement private key uses only its supplied passphrase. Switching to `prompt` deletes the credential. RDP verifies certificates by default. Preserve `settings.rdp.ignoreCert` if present and only enable it when explicitly requested.
 
-VNC assets may explicitly override defaults with `"settings":{"vnc":{"encodings":"tight","colorDepth":32,"cursor":"remote","wheelDirection":"reverse"}}`. `colorDepth` accepts 8, 16, 24, or 32. `cursor` accepts `remote`; `wheelDirection` accepts `reverse`. Omit fields that do not need overrides, and omit `settings.vnc` when no override is required. Since update is a full replacement, preserve the listed asset's `settings` value unless the user explicitly asks to remove the override.
+VNC assets may explicitly override defaults with `"settings":{"vnc":{"encodings":"tight","colorDepth":32,"cursor":"remote","wheelDirection":"reverse","clipboardEncoding":"UTF-8"}}`. `colorDepth` accepts 8, 16, 24, or 32. `cursor` accepts `remote`; `wheelDirection` accepts `reverse`. Omit fields that do not need overrides, and omit `settings.vnc` when no override is required. Since update is a full replacement, preserve the listed asset's `settings` value unless the user explicitly asks to remove the override.
 
 - List: `GET /api/assets`
 - Create: `POST /api/assets` with the complete writable shape

@@ -1,6 +1,7 @@
 .git
 .env
-.env.oidc
+.env.*
+awsl-remotex-data-*.tar.gz
 data
 web/node_modules
 tests/e2e/artifacts

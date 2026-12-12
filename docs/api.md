@@ -40,9 +40,10 @@ Writable requests use:
 - An empty `group` is stored as the default group.
 - `credentialType`: `prompt`, `password`, or `private-key`; private keys are SSH-only.
 - `private-key` requests use `privateKey` and optional `passphrase`.
-- On update, blank secret fields preserve an existing credential when its type is unchanged. Switching to `prompt` removes it.
+- Tests and updates reuse saved credentials when secret fields are blank and the protocol, host, port, username and credential type are unchanged. Supply the passphrase with a replacement key. An empty passphrase on a new key means no passphrase. Switching to `prompt` removes the saved credential.
+- RDP verifies certificates unless `settings.rdp.ignoreCert` is explicitly true. / RDP 默认校验证书，仅在可信网络中按需设置 `settings.rdp.ignoreCert`。
 - Responses never include credential plaintext; they expose `credentialType` and `credentialConfigured`.
-- VNC assets may opt into `settings.vnc.encodings` (`tight`), `settings.vnc.colorDepth` (`8`, `16`, `24`, or `32`), `settings.vnc.cursor` (`remote`), and `settings.vnc.wheelDirection` (`reverse`). Wheel direction is applied in the browser. Omit `settings.vnc` to keep all defaults. / VNC 资产可按需设置 `settings.vnc.encodings`（`tight`）、`settings.vnc.colorDepth`（`8`、`16`、`24` 或 `32`）、`settings.vnc.cursor`（`remote`）和 `settings.vnc.wheelDirection`（`reverse`）。滚轮方向由浏览器处理；省略 `settings.vnc` 时保留全部默认行为。
+- VNC assets may opt into `settings.vnc.encodings` (`tight`), `settings.vnc.colorDepth` (`8`, `16`, `24`, or `32`), `settings.vnc.cursor` (`remote`), `settings.vnc.clipboardEncoding` (`UTF-8`), and `settings.vnc.wheelDirection` (`reverse`). Wheel direction is applied in the browser. Omit `settings.vnc` to keep all defaults. / VNC 资产可按需设置 `settings.vnc.encodings`（`tight`）、`settings.vnc.colorDepth`（`8`、`16`、`24` 或 `32`）、`settings.vnc.cursor`（`remote`）、`settings.vnc.clipboardEncoding`（`UTF-8`）和 `settings.vnc.wheelDirection`（`reverse`）。滚轮方向由浏览器处理；省略 `settings.vnc` 时保留全部默认行为。
 - Because updates replace the full asset, preserve the returned `settings` value unless the override should be removed. / 更新会完整替换资产；除非需要删除覆盖参数，否则应保留响应中的 `settings`。
 
 ## Asset endpoints / 资产接口
@@ -57,6 +58,8 @@ Writable requests use:
 | `POST` | `/api/assets/{id}/test` | Test a saved asset / 测试已保存资产 |
 | `POST` | `/api/assets/test` | Test form values with `{"assetId":"optional","asset":{...}}` / 测试表单内容 |
 
-Test responses contain `reachable`, `latencyMs`, and `message`. An RDP probe that reaches the server also returns `loginUnverified: true`. Open an RDP session to verify sign-in. List assets and select the exact ID to look up a single asset.
+A connection ticket includes `url`, `expiresAt`, `protocol` and the `asset` snapshot used for the ticket. Use that snapshot's name as the Guacamole connection identifier.
+
+Invalid test input returns HTTP 400. A valid probe returns HTTP 200 even if the target is unreachable. Successful latency measures time through the first display sync and excludes the two-second stability check. Test responses contain `reachable`, `latencyMs`, and `message`. An RDP probe that reaches the server also returns `loginUnverified: true`. Open an RDP session to verify sign-in. List assets and select the exact ID to look up a single asset.
 
 Guacamole itself is exposed through the authenticated `/guacamole/*` reverse proxy for the official browser SDK. That proxy is an implementation detail rather than a stable Awsl RemoteX API.

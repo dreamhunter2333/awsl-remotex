@@ -32,12 +32,13 @@ type sessionRecord struct {
 }
 
 type Gate struct {
-	username []byte
-	password []byte
-	required bool
-	key      []byte
-	mu       sync.Mutex
-	sessions map[string]sessionRecord
+	username  []byte
+	password  []byte
+	required  bool
+	key       []byte
+	mu        sync.Mutex
+	sessions  map[string]sessionRecord
+	nextSweep time.Time
 }
 
 func New(username, password string, externalLoginEnabled bool) *Gate {
@@ -45,7 +46,6 @@ func New(username, password string, externalLoginEnabled bool) *Gate {
 	if username == "" {
 		username = "admin"
 	}
-	password = strings.TrimSpace(password)
 	key := make([]byte, 32)
 	rand.Read(key)
 	return &Gate{
@@ -115,8 +115,12 @@ func (gate *Gate) sign(subject, audience, sessionID string, expires time.Time) (
 	}
 	gate.mu.Lock()
 	defer gate.mu.Unlock()
-	for id, previous := range gate.sessions {
-		if !now.Before(previous.expires) {
+	if !now.Before(gate.nextSweep) {
+		gate.nextSweep = now.Add(tunnelLifetime)
+		for id, previous := range gate.sessions {
+			if now.Before(previous.expires) {
+				continue
+			}
 			if previous.cancel != nil {
 				previous.cancel()
 			}

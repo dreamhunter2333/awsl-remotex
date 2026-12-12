@@ -4,13 +4,16 @@ const UPDATE_INTERVAL_MS = 15 * 60 * 1000
 
 registerSW({
   immediate: true,
-  onRegisteredSW(swURL, registration) {
+  onNeedReload() {
+    if (!document.getElementById("asset-sidebar") || document.querySelector('[role="tabpanel"], dialog[open], form:focus-within')) return
+    window.location.reload()
+  },
+  onRegisteredSW(_swURL, registration) {
     if (!registration) return
     const checkForUpdate = async () => {
       if (registration.installing || !navigator.onLine) return
       try {
-        const response = await fetch(swURL, { cache: "no-store" })
-        if (response.ok) await registration.update()
+        await registration.update()
       } catch {
         return
       }

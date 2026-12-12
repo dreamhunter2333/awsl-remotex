@@ -113,11 +113,22 @@ func TestReadyRequiresSuccessfulGuacamoleResponse(t *testing.T) {
 			_ = connection.Close()
 		}
 	}()
+	connector, err := guacamole.New(strings.Repeat("1", 32), "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, status := range []int{200, 204, 302, 401, 403, 404, 500, 503} {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
 			upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				if request.URL.Path == "/guacamole/login" {
+					writer.WriteHeader(http.StatusOK)
+					return
+				}
 				if request.URL.Path != "/guacamole/" {
 					t.Errorf("unexpected probe path: %s", request.URL.Path)
+				}
+				if status == http.StatusFound {
+					writer.Header().Set("Location", "/guacamole/login")
 				}
 				writer.WriteHeader(status)
 			}))
@@ -126,12 +137,18 @@ func TestReadyRequiresSuccessfulGuacamoleResponse(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			server := &Server{store: store, guacd: guacamole.NewTester(listener.Addr().String(), time.Second), guacamoleUpstream: upstreamURL}
+			server := &Server{store: store, assets: assets.NewService(store, connector, nil), guacd: guacamole.NewTester(listener.Addr().String(), time.Second), guacamoleUpstream: upstreamURL}
 			response := httptest.NewRecorder()
 			server.ready(response, httptest.NewRequest("GET", "/api/ready", nil))
 			want := http.StatusServiceUnavailable
 			if status == http.StatusOK {
 				want = http.StatusOK
+				server.assets = assets.NewService(store, nil, nil)
+				missing := httptest.NewRecorder()
+				server.ready(missing, httptest.NewRequest("GET", "/api/ready", nil))
+				if missing.Code != http.StatusServiceUnavailable {
+					t.Fatal("missing Guacamole JSON secret reported as ready")
+				}
 			}
 			if response.Code != want {
 				t.Fatalf("got %d, want %d", response.Code, want)

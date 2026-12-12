@@ -131,3 +131,10 @@ func TestAuthenticationRequiredForOIDCWithoutPassword(t *testing.T) {
 		t.Fatal("no credentials configured should allow requests")
 	}
 }
+
+func TestPasswordPreservesSpaces(t *testing.T) {
+	gate := New("operator", " secret ", false)
+	if !gate.CheckPassword("operator", " secret ") || gate.CheckPassword("operator", "secret") {
+		t.Fatal("password must match exactly")
+	}
+}

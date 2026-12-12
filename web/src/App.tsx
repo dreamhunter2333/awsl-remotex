@@ -25,8 +25,8 @@ export default function App() {
   const { t } = usePreferences()
   const [authStatus, setAuthStatus] = useState<AuthStatus>()
   const [assets, setAssets] = useState<Asset[]>([])
+  const [assetsLoaded, setAssetsLoaded] = useState(false)
   const [selectedAsset, setSelectedAsset] = useState<string>()
-  const [loading, setLoading] = useState(true)
   const workspaceRequest = useRef<AbortController>(null)
   const [loggingOut, setLoggingOut] = useState(false)
   const loggingOutRef = useRef(false)
@@ -45,17 +45,18 @@ export default function App() {
   const sessionLayoutRef = useRef<HTMLElement>(null)
   const session = useSessions(
     assets,
-    Boolean(authStatus?.authenticated && !loading && !loggingOut),
+    Boolean(authStatus?.authenticated && assetsLoaded && !loggingOut),
     (authStatus?.sessionIdleSeconds ?? 86_400) * 1_000,
     t("connectionFailed"),
     t("sessionEnded"),
+    t("guacamoleTimeoutError"),
   )
   const resetSessions = session.reset
   const clearWorkspace = useCallback(() => {
     workspaceRequest.current?.abort()
-    setLoading(false)
     setError("")
     setAssets([])
+    setAssetsLoaded(false)
     setSelectedAsset(undefined)
     setSessionClipboards({})
     setClipboardOpen(false)
@@ -78,7 +79,9 @@ export default function App() {
     }
     if (signal.aborted || !status.authenticated) return
     const currentAssets = await api.listAssets(signal)
-    if (!signal.aborted) setAssets(currentAssets)
+    if (signal.aborted) return
+    setAssets(currentAssets)
+    setAssetsLoaded(true)
   }, [])
 
   useEffect(() => {
@@ -110,9 +113,6 @@ export default function App() {
       .catch((reason: Error) => {
         if (!signal.aborted) setError(reason.message)
       })
-      .finally(() => {
-        if (!signal.aborted) setLoading(false)
-      })
     return () => workspaceRequest.current?.abort()
   }, [loadWorkspace])
 
@@ -134,7 +134,7 @@ export default function App() {
 
   const assetsByID = useMemo(() => new Map(assets.map((asset) => [asset.id, asset])), [assets])
   const openAssets = session.sessions.flatMap((id) => {
-    const asset = assetsByID.get(id)
+    const asset = session.connections[id]?.asset ?? assetsByID.get(id)
     return asset ? [asset] : []
   })
   const activeAsset = assetsByID.get(session.activeSession ?? "")
@@ -176,15 +176,12 @@ export default function App() {
     const request = new AbortController()
     const { signal } = request
     workspaceRequest.current = request
-    setLoading(true)
     setError("")
     setOIDCCallbackFailed(false)
     try {
       await loadWorkspace(signal)
     } catch (reason) {
       if (!signal.aborted) setError(reason instanceof Error ? reason.message : t("connectionFailed"))
-    } finally {
-      if (!signal.aborted) setLoading(false)
     }
   }
 
@@ -196,7 +193,6 @@ export default function App() {
     try {
       await session.reset()
       await api.logout()
-      await session.reset()
       clearWorkspace()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("connectionFailed"))
@@ -215,6 +211,17 @@ export default function App() {
     await sessionLayoutRef.current?.requestFullscreen()
   }
 
+  useEffect(() => {
+    if (!activeConnected) setClipboardOpen(false)
+    setSessionClipboards((current) => {
+      const stale = Object.keys(current).filter((id) => !session.connectedIDs.has(id))
+      if (!stale.length) return current
+      const next = { ...current }
+      for (const id of stale) delete next[id]
+      return next
+    })
+  }, [activeConnected, session.connectedIDs])
+
   const showClipboardToast = (sessionID: string, direction: ClipboardDirection, succeeded: boolean, text?: string) => {
     if (text !== undefined) setSessionClipboards((current) => ({ ...current, [sessionID]: text }))
     const message = succeeded
@@ -226,8 +233,8 @@ export default function App() {
   if (loggingOut) {
     return <LoadingScreen message={t("signingOut")} error={false} />
   }
-  if (!authStatus) {
-    return <LoadingScreen message={error || t("checkingAuthentication")} error={Boolean(error)} />
+  if (!authStatus || (authStatus.authenticated && !assetsLoaded)) {
+    return <LoadingScreen message={error || t(authStatus ? "loadingAssets" : "checkingAuthentication")} error={Boolean(error)} onRetry={finishLogin} />
   }
   if (!authStatus.authenticated) {
     return <LoginScreen onAuthenticated={finishLogin} password={authStatus.password} providers={authStatus.oidcProviders} proxyJWT={authStatus.proxyJWT} callbackError={error || (oidcCallbackFailed ? t("oidcLoginFailed") : undefined)} />
@@ -273,7 +280,6 @@ export default function App() {
           activeAssetId={session.activeSession}
           selectedAsset={selectedAsset}
           collapsed={sidebarCollapsed}
-          loading={loading}
           error={error}
           onAdd={() => openDialog()}
           onEdit={openDialog}
@@ -369,7 +375,7 @@ export default function App() {
         </main>
       </div>
 
-      <AssetDialog key={editingAsset?.id ?? "new"} asset={editingAsset} open={dialogOpen} onClose={closeDialog} onSubmit={saveAsset} onDelete={deleteAsset} />
+      {dialogOpen && <AssetDialog asset={editingAsset} onClose={closeDialog} onSubmit={saveAsset} onDelete={deleteAsset} />}
       {session.idleClosed && (
         <div className="fixed bottom-[calc(.75rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 flex-col gap-1.5">
           <button type="button" onClick={session.clearIdleClosed} className="rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs shadow-lg">{t("idleSessionClosed", { name: session.idleClosed })}</button>

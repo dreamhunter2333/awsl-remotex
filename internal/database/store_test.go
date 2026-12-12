@@ -108,7 +108,7 @@ func TestResolveCredentialUsesSavedValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := store.ResolveCredential(context.Background(), created.ID, assets.Input{CredentialType: "password"})
+	value, err := store.ResolveCredential(context.Background(), created.ID, assets.Input{Protocol: "rdp", Host: created.Host, Port: created.Port, CredentialType: "password"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,5 +196,55 @@ func TestOpenMigratesAssetSettings(t *testing.T) {
 	}
 	if created.Settings.VNC != nil {
 		t.Fatalf("unexpected migrated VNC settings: %#v", created.Settings.VNC)
+	}
+}
+
+func TestCredentialBoundToTargetAndReplacementKey(t *testing.T) {
+	vault, err := credential.New(strings.Repeat("1", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	store, err := Open(ctx, ":memory:", vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	input := assets.Input{Name: "example", Protocol: "ssh", Host: "example.test", Port: 22, Username: "user", CredentialType: "password", Password: "saved"}
+	asset, err := store.CreateAsset(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Password = ""
+	for _, change := range []func(*assets.Input){
+		func(in *assets.Input) { in.Protocol = "rdp" },
+		func(in *assets.Input) { in.Host = "other.test" },
+		func(in *assets.Input) { in.Port++ },
+		func(in *assets.Input) { in.Username = "other" },
+	} {
+		other := input
+		change(&other)
+		if _, err := store.ResolveCredential(ctx, asset.ID, other); err == nil {
+			t.Fatal("test reused credential for another target")
+		}
+		if _, err := store.UpdateAsset(ctx, asset.ID, other); err == nil {
+			t.Fatal("update reused credential for another target")
+		}
+	}
+	input.CredentialType, input.PrivateKey, input.Passphrase = "private-key", "old-key", "old-passphrase"
+	if _, err := store.UpdateAsset(ctx, asset.ID, input); err != nil {
+		t.Fatal(err)
+	}
+	input.PrivateKey, input.Passphrase = "new-key", ""
+	probed, err := store.ResolveCredential(ctx, asset.ID, input)
+	if err != nil || probed != (credential.Value{PrivateKey: "new-key"}) {
+		t.Fatalf("unexpected replacement credential: %v", err)
+	}
+	if _, err := store.UpdateAsset(ctx, asset.ID, input); err != nil {
+		t.Fatal(err)
+	}
+	_, saved, err := store.GetAssetWithCredential(ctx, asset.ID)
+	if err != nil || saved != probed {
+		t.Fatalf("saved and tested credentials differ: %v", err)
 	}
 }

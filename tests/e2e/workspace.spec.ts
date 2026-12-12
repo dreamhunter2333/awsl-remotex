@@ -21,7 +21,7 @@ function fixtureAsset(protocol: Protocol, password: string = protocols[protocol]
     credentialType: "password",
     settings: protocol === "vnc" ? {
       vnc: { encodings: "tight", colorDepth: 16, cursor: "remote", wheelDirection: "reverse", clipboardEncoding: "UTF-8" },
-    } : {},
+    } : protocol === "rdp" ? { rdp: { ignoreCert: true } } : {},
   }
 }
 
@@ -401,7 +401,8 @@ for (const protocol of ["vnc", "rdp"] as const) {
 for (const protocol of ["vnc", "rdp"] as const) {
   test(`${protocol.toUpperCase()} exchanges clipboard text with the X11 desktop`, async ({ page, request }) => {
     const headers = await apiSession(request)
-    const asset = { ...fixtureAsset(protocol), settings: {} }
+    const asset = fixtureAsset(protocol)
+    if (protocol === "vnc") asset.settings = {}
     const id = await createAsset(request, headers, asset)
     const clipboardURL = `${desktop}/${protocol}/clipboard`
     try {
@@ -463,6 +464,7 @@ async function editAssetProtocol(page: Page, name: string, protocol: "ssh" | "rd
   await assetButton(page, name).locator("..").getByRole("button", { name: "Edit asset" }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: protocol, exact: true }).click()
+  if (protocol === "rdp") await dialog.getByLabel(/Skip RDP certificate verification/).check()
   await dialog.getByLabel("Port", { exact: true }).fill(String(protocols[protocol].port))
   await dialog.getByLabel("Connection password").fill(protocols[protocol].password)
   await dialog.getByRole("button", { name: "Save changes" }).click()
@@ -597,6 +599,67 @@ test("RDP audio is muted by default, plays on click, and mutes on reconnect", as
     await expectConnected(page, asset.name)
     await expect(sound).toHaveAttribute("aria-pressed", "false")
     expect(await counters()).toMatchObject({ created: 2, closed: 2 })
+  } finally {
+    await request.delete(`/api/assets/${id}`, { headers })
+  }
+})
+
+test("asset dialogs isolate local input and restore the SSH keyboard", async ({ page, request }) => {
+  const headers = await apiSession(request)
+  const asset = fixtureAsset("ssh")
+  const id = await createAsset(request, headers, asset)
+  const tunnels = watchTunnels(page)
+  try {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+    await signIn(page)
+    await assetButton(page, asset.name).dblclick()
+    await expectConnected(page, asset.name)
+    const dialog = page.getByRole("dialog")
+    for (const action of ["Cancel", "Save changes"]) {
+      await assetButton(page, asset.name).locator("..").getByRole("button", { name: "Edit asset" }).click()
+      await expect(dialog).toBeVisible()
+      const before = tunnels.frames.length
+      await page.evaluate((value) => navigator.clipboard.writeText(value), randomUUID())
+      await dialog.getByLabel("Host", { exact: true }).fill("other.invalid")
+      await expect(dialog.getByLabel("Connection password")).toHaveAttribute("required", "")
+      await dialog.getByLabel("Host", { exact: true }).fill(asset.host)
+      await expect(dialog.getByLabel("Connection password")).not.toHaveAttribute("required")
+      await dialog.getByRole("button", { name: action }).click()
+      await expect(dialog).toBeHidden()
+      await page.getByRole("tabpanel").locator("textarea").focus()
+      await page.keyboard.press("a")
+      await expect.poll(() => tunnels.frames.slice(before).filter((f) => f.includes("3.key")).length).toBe(2)
+      expect(tunnels.frames.slice(before).some((f) => f.includes("9.clipboard"))).toBe(false)
+    }
+    const add = page.locator("#asset-sidebar").getByRole("button", { name: "Add asset" })
+    await add.click()
+    await dialog.getByRole("button", { name: "Saved password" }).click()
+    await dialog.getByLabel("Connection password").fill("discard me")
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await add.click()
+    await dialog.getByRole("button", { name: "Saved password" }).click()
+    await expect(dialog.getByLabel("Connection password")).toHaveValue("")
+  } finally {
+    await request.delete(`/api/assets/${id}`, { headers })
+  }
+})
+
+test("connection uses the issued name and survives a transient asset list failure", async ({ page, request }) => {
+  const headers = await apiSession(request)
+  const asset = fixtureAsset("ssh")
+  const id = await createAsset(request, headers, asset)
+  try {
+    await signIn(page)
+    await expect(assetButton(page, asset.name)).toBeVisible()
+    const renamed = { ...asset, name: asset.name + " renamed" }
+    expect((await request.put(`/api/assets/${id}`, { headers, data: renamed })).status()).toBe(200)
+    await assetButton(page, asset.name).dblclick()
+    await expectConnected(page, renamed.name)
+    await page.route("**/api/assets", (route) => route.fulfill({ status: 503, json: { error: "Unavailable" } }), { times: 1 })
+    await page.reload()
+    await expect(page.getByText("Unavailable")).toBeVisible()
+    await page.getByRole("button", { name: "Retry" }).click()
+    await expectConnected(page, renamed.name)
   } finally {
     await request.delete(`/api/assets/${id}`, { headers })
   }

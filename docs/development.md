@@ -15,7 +15,7 @@ pnpm --dir web install --frozen-lockfile
 
 ## Verification / 验证
 
-Run the same checks used by CI:
+Run `make check` or use the individual checks below.
 
 ```bash
 go test -race ./...
@@ -43,8 +43,17 @@ GitHub Actions 的 `container-e2e` 任务会运行同一入口，每个用例执
 The simplest complete environment is the source-build Compose stack:
 
 ```bash
-cp .env.example .env
-docker compose up -d --build
+test -f .env || cp .env.example .env
+```
+
+Before starting, replace all placeholder values in `.env` with the [required secrets](deployment.md#secrets--密钥). For a new installation, initialize the empty data directory after building the image.
+
+```bash
+docker compose build awsl-remotex
+mkdir -p ./data
+docker compose run --rm --no-deps --user root --entrypoint sh awsl-remotex \
+  -c 'chown awsl:awsl /app/data && chmod 750 /app/data'
+docker compose up -d
 ```
 
 For frontend development, keep the backend stack on port 8080 and run Vite on its default port:

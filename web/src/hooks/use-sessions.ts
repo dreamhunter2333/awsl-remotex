@@ -11,7 +11,7 @@ interface ConnectionAttempt {
   releaseQueue?: () => void
 }
 
-export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: number, connectionFailed: string, sessionEnded: string) {
+export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: number, connectionFailed: string, sessionEnded: string, timeoutMessage = connectionFailed) {
   const [sessions, setSessions] = useState<string[]>([])
   const [activeSession, setActiveSessionState] = useState<string>()
   const [connections, setConnections] = useState<Record<string, ConnectionTicket>>({})
@@ -102,18 +102,20 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
     queueRef.current = queueRef.current.then(async () => {
       if (signal.aborted) return
       setConnectionErrors((current) => ({ ...current, [asset.id]: "" }))
+      const timeout = window.setTimeout(() => {
+        if (signal.aborted) return
+        attempt.controller.abort()
+        attempt.releaseQueue?.()
+        void handlesRef.current.get(asset.id)?.disconnect()
+        updateConnections((current) => omitKey(current, asset.id))
+        setConnectionErrors((current) => ({ ...current, [asset.id]: timeoutMessage }))
+      }, READY_TIMEOUT_MS)
       try {
         const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark"
         const ticket = await api.connectAsset(asset.id, theme, signal)
         if (signal.aborted) return
         await new Promise<void>((resolve) => {
-          const releaseQueue = () => {
-            window.clearTimeout(timeout)
-            attempt.releaseQueue = undefined
-            resolve()
-          }
-          const timeout = window.setTimeout(releaseQueue, READY_TIMEOUT_MS)
-          attempt.releaseQueue = releaseQueue
+          attempt.releaseQueue = resolve
           updateConnections((current) => ({ ...current, [asset.id]: ticket }))
         })
       } catch (reason) {
@@ -123,13 +125,14 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
           [asset.id]: reason instanceof Error ? reason.message : connectionFailed,
         }))
       } finally {
+        window.clearTimeout(timeout)
         if (attemptsRef.current.get(asset.id) === attempt) {
           attemptsRef.current.delete(asset.id)
           updateConnecting()
         }
       }
     })
-  }, [connectionFailed, setConnected, updateConnecting, updateConnections])
+  }, [connectionFailed, setConnected, timeoutMessage, updateConnecting, updateConnections])
 
   const close = useCallback((id: string) => {
     cancelConnection(id)
@@ -151,12 +154,12 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
   }, [cancelConnection, setAudioEnabled, setConnected, updateSessions, updateConnections])
 
   const reconnect = useCallback((asset: Asset) => {
-    setConnected(asset.id, false)
+    markActivity(asset.id)
     cancelConnection(asset.id)
     void handlesRef.current.get(asset.id)?.disconnect()
     updateConnections((current) => omitKey(current, asset.id))
     connect(asset)
-  }, [cancelConnection, connect, setConnected, updateConnections])
+  }, [cancelConnection, connect, markActivity, updateConnections])
 
   const toggleAudio = useCallback((id: string) => {
     handlesRef.current.get(id)?.toggleAudio()
@@ -180,7 +183,7 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
   }, [cancelConnection, sessionEnded, setConnected, updateConnections])
 
   const readySession = useCallback((id: string) => {
-    if (!sessionsRef.current.includes(id)) return
+    if (!connectionsRef.current[id]) return
     setConnected(id, true)
     attemptsRef.current.get(id)?.releaseQueue?.()
   }, [setConnected])
@@ -224,6 +227,7 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
     setAudioEnabledIDs(new Set())
     activityRef.current = {}
     setIdleClosed("")
+    restoredRef.current = false
     clearSessions()
     return Promise.allSettled(disconnections)
   }, [cancelAllConnections, updateConnecting, updateSessions, updateConnections])
@@ -251,12 +255,14 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
   }, [assets, connect, idleTimeoutMs, ready, updateSessions])
 
   useEffect(() => {
-    if (!restoredRef.current) return
-    const persist = () => saveSessions({ ids: sessionsRef.current, active: activeRef.current, activity: activityRef.current })
+    if (!ready) return
+    const persist = () => {
+      if (restoredRef.current) saveSessions({ ids: sessionsRef.current, active: activeRef.current, activity: activityRef.current })
+    }
     persist()
     window.addEventListener("pagehide", persist)
     return () => window.removeEventListener("pagehide", persist)
-  }, [activeSession, sessions])
+  }, [activeSession, ready, sessions])
 
   useEffect(() => {
     if (!ready) return
@@ -268,7 +274,7 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
         setIdleClosed(assets.find((asset) => asset.id === id)?.name ?? id)
         close(id)
       }
-    }, 60_000)
+    }, Math.max(1_000, Math.min(60_000, idleTimeoutMs)))
     return () => window.clearInterval(timer)
   }, [assets, close, idleTimeoutMs, ready])
 

@@ -28,10 +28,12 @@ afterEach(async () => {
 })
 
 it("labels the dialog and displays deletion failures without closing it", async () => {
+  HTMLDialogElement.prototype.showModal = vi.fn()
+  HTMLDialogElement.prototype.close = vi.fn()
   vi.spyOn(window, "confirm").mockReturnValue(true)
   const onDelete = vi.fn().mockRejectedValue(new Error("delete failed"))
   const onClose = vi.fn()
-  await act(async () => root.render(<AssetDialog asset={asset} open={false} onClose={onClose} onSubmit={vi.fn()} onDelete={onDelete} />))
+  await act(async () => root.render(<AssetDialog asset={asset} onClose={onClose} onSubmit={vi.fn()} onDelete={onDelete} />))
   const dialog = host.querySelector("dialog")!
   expect(document.getElementById(dialog.getAttribute("aria-labelledby")!)?.textContent).toBe("editAsset")
   const button = [...host.querySelectorAll("button")].find((item) => item.textContent === "deleteAsset")!

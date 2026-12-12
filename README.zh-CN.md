@@ -82,7 +82,7 @@ GUACAMOLE_JSON_SECRET=replace-with-32-random-hex-characters
 CREDENTIAL_KEY=replace-with-64-random-hex-characters
 ```
 
-两个随机值可分别通过 `openssl rand -hex 16` 和 `openssl rand -hex 32` 生成。请替换示例登录密码或[通过 OIDC 接入 Tinyauth](docs/deployment.md#tinyauth-openid-connect)。两者均未配置时，应用认证会关闭。
+两个随机值可分别通过 `openssl rand -hex 16` 和 `openssl rand -hex 32` 生成。请替换示例登录密码或[通过 OIDC 接入 Tinyauth](docs/deployment.md#tinyauth-openid-connect)。密码、OIDC 和[代理 JWT](docs/deployment.md) 三种登录方式均未配置时，应用认证会关闭。
 
 首次部署时，先初始化空的数据目录。应用以非 root 用户 `awsl` 运行；下面的一次性命令使用镜像内的用户和组为挂载目录设置权限，然后启动并检查状态：
 

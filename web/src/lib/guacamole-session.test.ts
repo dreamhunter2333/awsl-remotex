@@ -471,6 +471,7 @@ describe("Guacamole direct session", () => {
       await pendingPaste
       await Promise.resolve()
       expect(client.keyEvents).toHaveLength(previousEvents)
+      expect(runtime.writers).toHaveLength(1)
       input.ownerDocument.querySelector.mockReturnValue(null)
       input.localKeyboard = false
       input.ownerDocument.mutate()
@@ -483,7 +484,7 @@ describe("Guacamole direct session", () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(client.keyEvents).toHaveLength(previousEvents)
-    expect(runtime.writers).toHaveLength(2)
+    expect(runtime.writers).toHaveLength(1)
   })
 
   it.each(["MacIntel", "Win32"])("routes native text paste without reading permission and keeps modal input local: %s", async (platform) => {

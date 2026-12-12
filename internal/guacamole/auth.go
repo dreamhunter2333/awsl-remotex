@@ -93,7 +93,7 @@ func ConnectionParameters(asset assets.Asset, credential credential.Value, theme
 		"username": asset.Username,
 	}
 	if asset.Protocol == "rdp" {
-		parameters["ignore-cert"] = "true"
+		parameters["ignore-cert"] = strconv.FormatBool(asset.Settings.RDP != nil && asset.Settings.RDP.IgnoreCert)
 		parameters["resize-method"] = "display-update"
 	}
 	if asset.Protocol == "vnc" && asset.Settings.VNC != nil {

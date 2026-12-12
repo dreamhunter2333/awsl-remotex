@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react"
+import { useLayoutEffect, useId, useRef, useState, type FormEvent } from "react"
 import { Activity, ChevronDown, FolderPlus, SlidersHorizontal, Trash2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -9,9 +9,8 @@ import { defaultPort, displayGroup } from "@/lib/assets"
 import { usePreferences } from "@/lib/preferences"
 import { cn } from "@/lib/utils"
 
-export function AssetDialog({ asset, open, onClose, onSubmit, onDelete }: {
+export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
   asset?: Asset
-  open: boolean
   onClose: () => void
   onSubmit: (input: AssetInput) => Promise<void>
   onDelete: (asset: Asset) => Promise<void>
@@ -22,6 +21,9 @@ export function AssetDialog({ asset, open, onClose, onSubmit, onDelete }: {
   const formRef = useRef<HTMLFormElement>(null)
   const testRequest = useRef<AbortController>(null)
   const [protocol, setProtocol] = useState<Protocol>(asset?.protocol ?? "ssh")
+  const [host, setHost] = useState(asset?.host ?? "")
+  const [username, setUsername] = useState(asset?.username ?? "")
+  const [port, setPort] = useState(String(asset?.port ?? defaultPort(protocol)))
   const [credentialType, setCredentialType] = useState<CredentialType>(asset?.credentialType ?? "prompt")
   const [customVNCSettings, setCustomVNCSettings] = useState(Boolean(asset?.settings?.vnc))
   const [vncAdvancedOpen, setVNCAdvancedOpen] = useState(Boolean(asset?.settings?.vnc))
@@ -31,20 +33,15 @@ export function AssetDialog({ asset, open, onClose, onSubmit, onDelete }: {
   const [testResult, setTestResult] = useState<ConnectionTest>()
   const [error, setError] = useState("")
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    if (!open) {
-      if (dialog.open) dialog.close()
-      setTesting(false)
-      setTestResult(undefined)
-    }
+    dialog.showModal()
     return () => {
-      const request = testRequest.current
+      dialog.close()
+      testRequest.current?.abort()
       testRequest.current = null
-      request?.abort()
     }
-  }, [dialog, open])
+  }, [dialog])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -54,13 +51,6 @@ export function AssetDialog({ asset, open, onClose, onSubmit, onDelete }: {
     setError("")
     try {
       await onSubmit(readInput(form, protocol, credentialType, customVNCSettings))
-      form.reset()
-      if (!asset) {
-        setProtocol("ssh")
-        setCredentialType("prompt")
-        setCustomVNCSettings(false)
-        setVNCAdvancedOpen(false)
-      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("addAssetFailed"))
     } finally {
@@ -114,6 +104,7 @@ export function AssetDialog({ asset, open, onClose, onSubmit, onDelete }: {
     if (protocol === next) return
     clearTest()
     setProtocol(next)
+    setPort(String(asset?.protocol === next ? asset.port : defaultPort(next)))
     if (next !== "ssh" && credentialType === "private-key") setCredentialType("prompt")
   }
 
@@ -122,18 +113,22 @@ export function AssetDialog({ asset, open, onClose, onSubmit, onDelete }: {
     : ["prompt", "password"]
 
   const hasMatchingCredential = Boolean(
-    asset?.credentialConfigured && asset.protocol === protocol && asset.credentialType === credentialType,
+    asset?.credentialConfigured && asset.protocol === protocol && asset.credentialType === credentialType &&
+    asset.host === host.trim() && asset.port === Number(port) && asset.username === username.trim(),
   )
   const testMessage = testResult?.reachable
     ? t(testResult.loginUnverified ? "rdpReachable" : "connectionReachable", { latency: testResult.latencyMs })
     : testResult && t("connectionUnreachable", { message: testResult.message })
 
   return (
-    <dialog ref={setDialog} onClose={onClose} aria-labelledby={titleID} className="m-auto w-[min(460px,calc(100%-2rem))] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-[0_24px_80px_var(--shadow)] backdrop:bg-[var(--backdrop)]">
+    <dialog ref={setDialog} data-local-clipboard onCancel={(event) => {
+      if (submitting || deleting) event.preventDefault()
+      else onClose()
+    }} aria-labelledby={titleID} className="m-auto w-[min(460px,calc(100%-2rem))] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-[0_24px_80px_var(--shadow)] backdrop:bg-[var(--backdrop)]">
       <form ref={formRef} onSubmit={handleSubmit} onChange={clearTest} className="p-5">
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleID} className="text-base font-semibold">{asset ? t("editAsset") : t("addRemoteAsset")}</h2>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label={t("close")}><X className="size-4" /></Button>
+          <Button type="button" variant="ghost" size="icon" disabled={submitting || deleting} onClick={onClose} aria-label={t("close")}><X className="size-4" /></Button>
         </div>
         <div className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
@@ -149,10 +144,10 @@ export function AssetDialog({ asset, open, onClose, onSubmit, onDelete }: {
             </div>
           </fieldset>
           <div className="grid grid-cols-[minmax(0,1fr)_92px] gap-3">
-            <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("host")}</span><Input name="host" required defaultValue={asset?.host} placeholder="10.10.2.18" /></label>
-            <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("port")}</span><Input key={protocol} name="port" type="number" min="1" max="65535" defaultValue={asset?.protocol === protocol ? asset.port : defaultPort(protocol)} required /></label>
+            <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("host")}</span><Input name="host" required value={host} onChange={(event) => setHost(event.target.value)} placeholder="10.10.2.18" /></label>
+            <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("port")}</span><Input name="port" type="number" min="1" max="65535" value={port} onChange={(event) => setPort(event.target.value)} required /></label>
           </div>
-          <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("username")}</span><Input name="username" defaultValue={asset?.username} autoComplete="off" placeholder={protocol === "rdp" ? "Administrator" : "dream"} /></label>
+          <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("username")}</span><Input name="username" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" placeholder={protocol === "rdp" ? "Administrator" : "dream"} /></label>
           <fieldset>
             <legend className="mb-1.5 text-xs text-[var(--muted)]">{t("authentication")}</legend>
             <div className={cn("grid gap-1.5", protocol === "ssh" ? "grid-cols-3" : "grid-cols-2")}>
@@ -175,6 +170,12 @@ export function AssetDialog({ asset, open, onClose, onSubmit, onDelete }: {
               <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("privateKey")}</span><textarea name="privateKey" required={!hasMatchingCredential} placeholder={hasMatchingCredential ? t("privateKeyHint") : t("privateKeyPlaceholder")} className="h-24 w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 font-mono text-xs text-[var(--foreground)] shadow-sm outline-none transition placeholder:text-[var(--subtle)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" /></label>
               <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("passphrase")}</span><Input name="passphrase" type="password" autoComplete="new-password" /></label>
             </>
+          )}
+          {protocol === "rdp" && (
+            <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
+              <input type="checkbox" name="ignoreCert" defaultChecked={asset?.settings?.rdp?.ignoreCert} />
+              {t("ignoreCert")}
+            </label>
           )}
           {protocol === "vnc" && (
             <details open={vncAdvancedOpen} onToggle={(event) => setVNCAdvancedOpen(event.currentTarget.open)} className="group rounded-lg border border-[var(--border)] bg-[var(--background)]">
@@ -253,12 +254,12 @@ export function AssetDialog({ asset, open, onClose, onSubmit, onDelete }: {
         </div>
         <p role="status" className={cn("text-xs not-empty:mt-3.5", testResult?.loginUnverified ? "text-[var(--muted)]" : testResult?.reachable ? "text-[var(--green)]" : "text-[var(--danger)]")}>{testMessage}</p>
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" disabled={testing} onClick={testConnection}><Activity className="size-3.5" />{testing ? t("testingConnection") : t("testConnection")}</Button>
+          <Button type="button" variant="outline" size="sm" disabled={testing || submitting || deleting} onClick={testConnection}><Activity className="size-3.5" />{testing ? t("testingConnection") : t("testConnection")}</Button>
           {asset && (
             <Button type="button" variant="danger" size="sm" disabled={deleting || submitting} onClick={handleDelete}><Trash2 className="size-3.5" />{deleting ? t("deleting") : t("deleteAsset")}</Button>
           )}
           <div className="ml-auto flex w-full justify-end gap-2 sm:w-auto">
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>{t("cancel")}</Button>
+            <Button type="button" variant="outline" size="sm" disabled={submitting || deleting} onClick={onClose}>{t("cancel")}</Button>
             <Button type="submit" size="sm" disabled={submitting || deleting}><FolderPlus className="size-3.5" />{submitting ? (asset ? t("saving") : t("adding")) : (asset ? t("saveChanges") : t("addAsset"))}</Button>
           </div>
         </div>
@@ -281,6 +282,7 @@ function readInput(form: HTMLFormElement, protocol: Protocol, credentialType: Cr
     privateKey: String(values.get("privateKey") || ""),
     passphrase: String(values.get("passphrase") || ""),
   }
+  if (protocol === "rdp" && values.has("ignoreCert")) input.settings = { rdp: { ignoreCert: true } }
   if (protocol !== "vnc" || !customVNCSettings) return input
 
   const encodings = String(values.get("vncEncodings") || "default")

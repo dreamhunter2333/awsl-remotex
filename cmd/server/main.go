@@ -91,6 +91,7 @@ func main() {
 		Addr:              settings.Address,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       90 * time.Second,
 	}
 

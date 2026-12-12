@@ -10,10 +10,14 @@ import { cn } from "@/lib/utils"
 
 const loginButtonClass = "h-11 text-sm font-semibold shadow-none [[data-theme=light]_&]:bg-[var(--accent-hover)] [[data-theme=light]_&]:hover:bg-[color-mix(in_srgb,var(--accent-hover)_88%,black)]"
 
-export function LoadingScreen({ message, error }: { message: string; error: boolean }) {
+export function LoadingScreen({ message, error, onRetry }: { message: string; error: boolean; onRetry?: () => void }) {
+  const { t } = usePreferences()
   return (
     <main className="grid h-dvh place-items-center bg-[var(--background)] text-[var(--foreground)]">
-      <p className={cn("text-sm", error ? "text-[var(--danger)]" : "text-[var(--muted)]")}>{message}</p>
+      <div className="grid justify-items-center gap-3">
+        <p className={cn("text-sm", error ? "text-[var(--danger)]" : "text-[var(--muted)]")}>{message}</p>
+        {error && onRetry && <Button variant="outline" onClick={onRetry}>{t("retry")}</Button>}
+      </div>
     </main>
   )
 }

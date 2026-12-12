@@ -54,6 +54,12 @@ The restore refuses a non-empty target and starts the services only after succes
 
 Do not merge files from different SQLite backups or copy only the `.db` file while the service is running.
 
+## Upgrade notes / 升级注意事项
+
+- RDP now verifies certificates for existing and new connections. Use a trusted certificate or explicitly enable the per-asset exception on a trusted network. / RDP 新旧连接均默认校验证书。请使用可信证书，或仅在可信网络中为特定资产开启跳过验证。
+- Re-enter saved credentials when changing the protocol, host, port or username. / 修改协议、主机、端口或用户名时，需要重新输入凭据。
+- Password sign-in preserves spaces. A whitespace-only `AUTH_PASSWORD` prevents startup. / 登录密码保留首尾空格。仅填写空白字符时服务会拒绝启动。
+
 ## Timeout behavior / 超时行为
 
 - `SESSION_IDLE_TIMEOUT` belongs to Awsl RemoteX. Browser activity updates each tab's timestamp; an inactive tab is disconnected after this duration.
@@ -77,7 +83,7 @@ Awsl RemoteX writes structured JSON logs to standard output. Failed HTTP request
 | --- | --- |
 | `/api/ready` reports database unavailable | Verify the `/app/data` mount is writable and only one replica uses it. / 检查数据卷权限和单副本约束。 |
 | `/api/ready` reports `guacd` unavailable | Check `GUACD_ADDRESS`, container DNS, and `guacd` logs. / 检查地址、容器 DNS 与日志。 |
-| `/api/ready` reports Guacamole unavailable | Check `GUACAMOLE_UPSTREAM`, Guacamole startup, and JSON extension configuration. / 检查上游地址、启动状态和 JSON 扩展。 |
+| `/api/ready` reports Guacamole unavailable | Check `GUACAMOLE_JSON_SECRET`, `GUACAMOLE_UPSTREAM` and the Guacamole homepage response. / 检查 JSON 密钥和上游地址，确认 Guacamole 首页直接返回 200。 |
 | Saving a password or key fails | Set a valid 64-character hexadecimal `CREDENTIAL_KEY`. / 设置有效的 64 字符十六进制密钥。 |
 | Existing saved credentials no longer work | Restore the exact original `CREDENTIAL_KEY`; encrypted values cannot be reset in place. / 恢复原始密钥，已有密文无法原地解密或重置。 |
 | Authentication fails after proxying HTTPS | Preserve the `Authorization` header, WebSocket upgrades, and the full callback path when using OIDC. / 保留 `Authorization` 请求头和 WebSocket 升级。使用 OIDC 时还要保留完整回调路径。 |

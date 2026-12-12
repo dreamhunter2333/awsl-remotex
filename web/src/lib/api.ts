@@ -10,6 +10,7 @@ export interface VNCSettings {
 }
 
 export interface AssetSettings {
+  rdp?: { ignoreCert?: boolean }
   vnc?: VNCSettings
 }
 
@@ -43,6 +44,7 @@ export interface AssetInput {
 }
 
 export interface ConnectionTicket {
+  asset?: Asset
   url: string
   expiresAt: string
   protocol: Protocol

@@ -11,6 +11,10 @@ func (server *Server) health(writer http.ResponseWriter, _ *http.Request) {
 }
 
 func (server *Server) ready(writer http.ResponseWriter, request *http.Request) {
+	if server.guacamoleUpstream == nil || !server.assets.CanConnect() {
+		writeError(writer, http.StatusServiceUnavailable, "Guacamole unavailable")
+		return
+	}
 	ctx, cancel := context.WithTimeout(request.Context(), 3*time.Second)
 	defer cancel()
 	if err := server.store.Ping(ctx); err != nil {
@@ -21,16 +25,13 @@ func (server *Server) ready(writer http.ResponseWriter, request *http.Request) {
 		writeError(writer, http.StatusServiceUnavailable, "guacd unavailable")
 		return
 	}
-	if server.guacamoleUpstream == nil {
-		writeError(writer, http.StatusServiceUnavailable, "Guacamole unavailable")
-		return
-	}
 	probe, err := http.NewRequestWithContext(ctx, http.MethodGet, server.guacamoleUpstream.JoinPath("guacamole/").String(), nil)
 	if err != nil {
 		writeError(writer, http.StatusServiceUnavailable, "Guacamole unavailable")
 		return
 	}
-	response, err := http.DefaultClient.Do(probe)
+	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	response, err := client.Do(probe)
 	if err != nil {
 		writeError(writer, http.StatusServiceUnavailable, "Guacamole unavailable")
 		return

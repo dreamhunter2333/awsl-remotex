@@ -22,10 +22,18 @@ type Connector interface {
 }
 
 type Tester interface {
-	Test(context.Context, Asset, credential.Value) error
+	Test(context.Context, Asset, credential.Value) (time.Duration, error)
+}
+
+type TestResult struct {
+	Reachable       bool   `json:"reachable"`
+	LatencyMS       int64  `json:"latencyMs"`
+	LoginUnverified bool   `json:"loginUnverified,omitempty"`
+	Message         string `json:"message"`
 }
 
 type ConnectionTicket struct {
+	Asset     Asset     `json:"asset"`
 	URL       string    `json:"url"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	Protocol  string    `json:"protocol"`
@@ -57,8 +65,12 @@ func (service *Service) Delete(ctx context.Context, id string) error {
 	return service.repository.DeleteAsset(ctx, id)
 }
 
+func (service *Service) CanConnect() bool {
+	return service.connector != nil
+}
+
 func (service *Service) Connect(ctx context.Context, id, theme string) (ConnectionTicket, error) {
-	if service.connector == nil {
+	if !service.CanConnect() {
 		return ConnectionTicket{}, errors.New("Apache Guacamole is not configured")
 	}
 	asset, value, err := service.repository.GetAssetWithCredential(ctx, id)
@@ -69,32 +81,26 @@ func (service *Service) Connect(ctx context.Context, id, theme string) (Connecti
 	if err != nil {
 		return ConnectionTicket{}, err
 	}
-	return ConnectionTicket{URL: url, ExpiresAt: expiresAt, Protocol: asset.Protocol}, nil
+	return ConnectionTicket{Asset: asset, URL: url, ExpiresAt: expiresAt, Protocol: asset.Protocol}, nil
 }
 
-func (service *Service) TestSaved(ctx context.Context, id string) (loginUnverified bool, err error) {
-	if service.tester == nil {
-		return false, errors.New("guacd is not configured")
-	}
+func (service *Service) TestSaved(ctx context.Context, id string) (TestResult, error) {
 	asset, value, err := service.repository.GetAssetWithCredential(ctx, id)
 	if err != nil {
-		return false, err
+		return TestResult{}, err
 	}
-	return asset.Protocol == "rdp", service.tester.Test(ctx, asset, value)
+	return service.probe(ctx, asset, value)
 }
 
-func (service *Service) TestInput(ctx context.Context, id string, input Input) (loginUnverified bool, err error) {
-	if service.tester == nil {
-		return false, errors.New("guacd is not configured")
-	}
+func (service *Service) TestInput(ctx context.Context, id string, input Input) (TestResult, error) {
 	if err := input.Normalize(); err != nil {
-		return false, err
+		return TestResult{}, err
 	}
 	value, err := service.repository.ResolveCredential(ctx, id, input)
 	if err != nil {
-		return false, err
+		return TestResult{}, err
 	}
-	return input.Protocol == "rdp", service.tester.Test(ctx, Asset{
+	return service.probe(ctx, Asset{
 		ID:             id,
 		Name:           input.Name,
 		Group:          input.Group,
@@ -105,4 +111,21 @@ func (service *Service) TestInput(ctx context.Context, id string, input Input) (
 		Settings:       input.Settings,
 		CredentialType: input.CredentialType,
 	}, value)
+}
+
+func (service *Service) probe(ctx context.Context, asset Asset, value credential.Value) (TestResult, error) {
+	if service.tester == nil {
+		return TestResult{}, errors.New("guacd is not configured")
+	}
+	started := time.Now()
+	latency, err := service.tester.Test(ctx, asset, value)
+	if err != nil {
+		return TestResult{LatencyMS: time.Since(started).Milliseconds(), Message: err.Error()}, nil
+	}
+	result := TestResult{Reachable: true, LatencyMS: latency.Milliseconds(), Message: "Guacamole connection succeeded"}
+	if asset.Protocol == "rdp" {
+		result.LoginUnverified = true
+		result.Message = "RDP server reachable. Open a session to verify sign-in."
+	}
+	return result, nil
 }

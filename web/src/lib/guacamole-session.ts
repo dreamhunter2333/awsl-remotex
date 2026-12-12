@@ -150,8 +150,14 @@ export class GuacamoleSession {
     await this.readClipboardOnce()
   }
 
+  private canSyncClipboard() {
+    const document = this.keyboardInput.ownerDocument
+    return this.connected && this.callbacks.isActive() && !document.querySelector("dialog[open][data-local-clipboard]")
+      && !document.activeElement?.closest("[data-local-keyboard] input, [data-local-keyboard] textarea")
+  }
+
   private readClipboardOnce() {
-    if (!this.connected || !this.callbacks.isActive()) return Promise.resolve(false)
+    if (!this.canSyncClipboard()) return Promise.resolve(false)
     if (this.clipboardSync) return this.clipboardSync
     const pending = this.readLocalClipboard().finally(() => {
       if (this.clipboardSync === pending) this.clipboardSync = undefined
@@ -163,7 +169,7 @@ export class GuacamoleSession {
   private async readLocalClipboard() {
     const generation = this.generation
     const clipboardRevision = this.clipboardRevision
-    const isCurrent = () => generation === this.generation && clipboardRevision === this.clipboardRevision && this.connected && this.callbacks.isActive()
+    const isCurrent = () => generation === this.generation && clipboardRevision === this.clipboardRevision && this.canSyncClipboard()
     const read = this.dependencies.readClipboard ?? (() => navigator.clipboard?.readText() ?? Promise.reject(new Error("Clipboard API is unavailable")))
     try {
       const text = await read()
@@ -393,7 +399,7 @@ export class GuacamoleSession {
   }
 
   private async writeClipboard(text: string) {
-    if (!this.connected || !this.callbacks.isActive()) return
+    if (!this.canSyncClipboard()) return
     const write = this.dependencies.writeClipboard ?? ((value: string) => navigator.clipboard?.writeText(value) ?? Promise.reject(new Error("Clipboard API is unavailable")))
     const generation = this.generation
     const clipboardRevision = ++this.clipboardRevision
@@ -401,10 +407,10 @@ export class GuacamoleSession {
     this.lastClipboard = text
     try {
       await write(text)
-      if (generation !== this.generation || clipboardRevision !== this.clipboardRevision || !this.connected || !this.callbacks.isActive()) return
+      if (generation !== this.generation || clipboardRevision !== this.clipboardRevision || !this.canSyncClipboard()) return
       this.callbacks.onClipboard?.("remote-to-local", true, text)
     } catch {
-      if (generation !== this.generation || clipboardRevision !== this.clipboardRevision || !this.connected || !this.callbacks.isActive()) return
+      if (generation !== this.generation || clipboardRevision !== this.clipboardRevision || !this.canSyncClipboard()) return
       this.lastClipboard = previousClipboard
       this.callbacks.onClipboard?.("remote-to-local", false, text)
     }

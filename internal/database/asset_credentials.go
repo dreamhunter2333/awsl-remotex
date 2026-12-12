@@ -10,16 +10,17 @@ import (
 	"github.com/dreamhunter2333/awsl-remotex/internal/credential"
 )
 
-const selectStoredCredential = `SELECT credential_type, credential FROM assets WHERE id = ?`
+const selectStoredCredential = `SELECT protocol, host, port, username, credential_type, credential FROM assets WHERE id = ?`
 
 type storedCredential struct {
-	kind      string
-	encrypted []byte
+	protocol, host, username, kind string
+	port                           int
+	encrypted                      []byte
 }
 
 func readStoredCredential(row scanner) (storedCredential, error) {
 	var stored storedCredential
-	err := row.Scan(&stored.kind, &stored.encrypted)
+	err := row.Scan(&stored.protocol, &stored.host, &stored.port, &stored.username, &stored.kind, &stored.encrypted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return storedCredential{}, assets.ErrNotFound
 	}
@@ -39,73 +40,63 @@ func (store *Store) decryptCredential(encrypted []byte) (credential.Value, error
 	return store.vault.Decrypt(encrypted)
 }
 
+func (stored storedCredential) matches(input assets.Input) bool {
+	return stored.protocol == input.Protocol && stored.host == input.Host && stored.port == input.Port &&
+		stored.username == input.Username && stored.kind == input.CredentialType && len(stored.encrypted) > 0
+}
+
 func (store *Store) prepareCredential(input assets.Input, existing storedCredential) ([]byte, error) {
 	if input.CredentialType == "prompt" {
 		return nil, nil
 	}
-	if input.CredentialType == existing.kind && len(existing.encrypted) > 0 {
-		switch {
-		case input.CredentialType == "password" && input.Password == "":
-			return existing.encrypted, nil
-		case input.CredentialType == "private-key" && input.PrivateKey == "":
-			if input.Passphrase == "" {
-				return existing.encrypted, nil
-			}
-			value, err := store.decryptCredential(existing.encrypted)
-			if err != nil {
-				return nil, err
-			}
-			value.Passphrase = input.Passphrase
-			return store.vault.Encrypt(value)
-		}
+	if existing.matches(input) && input.Password == "" && input.PrivateKey == "" && input.Passphrase == "" {
+		return existing.encrypted, nil
 	}
 	if store.vault == nil {
 		return nil, errors.New("CREDENTIAL_KEY is required to save credentials")
 	}
-	if input.CredentialType == "password" && input.Password == "" {
-		return nil, errors.New("password is required")
+	value, err := store.resolveCredential(input, existing)
+	if err != nil {
+		return nil, err
 	}
-	if input.CredentialType == "private-key" && input.PrivateKey == "" {
-		return nil, errors.New("private key is required")
-	}
-	return store.vault.Encrypt(credential.Value{
-		Password: input.Password, PrivateKey: input.PrivateKey, Passphrase: input.Passphrase,
-	})
+	return store.vault.Encrypt(value)
 }
 
 func (store *Store) ResolveCredential(ctx context.Context, id string, input assets.Input) (credential.Value, error) {
-	if input.CredentialType == "prompt" {
-		return credential.Value{}, nil
-	}
-	value := credential.Value{
-		Password:   input.Password,
-		PrivateKey: input.PrivateKey,
-		Passphrase: input.Passphrase,
-	}
 	if id == "" {
-		return value, nil
+		return store.resolveCredential(input, storedCredential{})
 	}
 	stored, err := readStoredCredential(store.db.QueryRowContext(ctx, selectStoredCredential, id))
 	if err != nil {
 		return credential.Value{}, err
 	}
-	if stored.kind != input.CredentialType || len(stored.encrypted) == 0 {
-		return value, nil
+	return store.resolveCredential(input, stored)
+}
+
+func (store *Store) resolveCredential(input assets.Input, stored storedCredential) (credential.Value, error) {
+	switch {
+	case input.CredentialType == "prompt":
+		return credential.Value{}, nil
+	case input.CredentialType == "password" && input.Password != "":
+		return credential.Value{Password: input.Password}, nil
+	case input.CredentialType == "private-key" && input.PrivateKey != "":
+		return credential.Value{PrivateKey: input.PrivateKey, Passphrase: input.Passphrase}, nil
 	}
-	existing, err := store.decryptCredential(stored.encrypted)
+	if stored.kind != input.CredentialType || len(stored.encrypted) == 0 {
+		if input.CredentialType == "password" {
+			return credential.Value{}, assets.InputError("password is required")
+		}
+		return credential.Value{}, assets.InputError("private key is required")
+	}
+	if !stored.matches(input) {
+		return credential.Value{}, assets.InputError("enter new credentials when changing the connection target or username")
+	}
+	value, err := store.decryptCredential(stored.encrypted)
 	if err != nil {
 		return credential.Value{}, err
 	}
-	if input.CredentialType == "password" && value.Password == "" {
-		value.Password = existing.Password
-	}
-	if input.CredentialType == "private-key" {
-		if value.PrivateKey == "" {
-			value.PrivateKey = existing.PrivateKey
-		}
-		if value.Passphrase == "" {
-			value.Passphrase = existing.Passphrase
-		}
+	if input.CredentialType == "private-key" && input.Passphrase != "" {
+		value.Passphrase = input.Passphrase
 	}
 	return value, nil
 }

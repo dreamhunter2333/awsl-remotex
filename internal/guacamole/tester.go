@@ -36,19 +36,20 @@ func (tester *Tester) Ping(ctx context.Context) error {
 	return connection.Close()
 }
 
-func (tester *Tester) Test(ctx context.Context, asset assets.Asset, value credential.Value) error {
+func (tester *Tester) Test(ctx context.Context, asset assets.Asset, value credential.Value) (time.Duration, error) {
+	started := time.Now()
 	if tester == nil || tester.address == "" {
-		return errors.New("guacd is not configured")
+		return 0, errors.New("guacd is not configured")
 	}
 	dialer := net.Dialer{Timeout: tester.timeout}
 	target, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(asset.Host, strconv.Itoa(asset.Port)))
 	if err != nil {
-		return fmt.Errorf("connect target: %w", err)
+		return 0, fmt.Errorf("connect target: %w", err)
 	}
 	_ = target.Close()
 	connection, err := dialer.DialContext(ctx, "tcp", tester.address)
 	if err != nil {
-		return fmt.Errorf("connect guacd: %w", err)
+		return 0, fmt.Errorf("connect guacd: %w", err)
 	}
 	defer connection.Close()
 	stop := context.AfterFunc(ctx, func() { _ = connection.Close() })
@@ -61,17 +62,17 @@ func (tester *Tester) Test(ctx context.Context, asset assets.Asset, value creden
 
 	reader := bufio.NewReader(connection)
 	if err := writeInstruction(connection, "select", asset.Protocol); err != nil {
-		return err
+		return 0, err
 	}
 	opcode, args, err := readInstruction(reader)
 	if err != nil {
-		return fmt.Errorf("read guacd arguments: %w", err)
+		return 0, fmt.Errorf("read guacd arguments: %w", err)
 	}
 	if opcode == "error" {
-		return guacdError(args)
+		return 0, guacdError(args)
 	}
 	if opcode != "args" || len(args) == 0 {
-		return fmt.Errorf("unexpected guacd response: %s", opcode)
+		return 0, fmt.Errorf("unexpected guacd response: %s", opcode)
 	}
 
 	parameters := ConnectionParameters(asset, value, "dark")
@@ -91,24 +92,24 @@ func (tester *Tester) Test(ctx context.Context, asset assets.Asset, value creden
 		append([]string{"connect"}, values...),
 	} {
 		if err := writeInstruction(connection, instruction...); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
 	ready := false
-	stable := false
+	var latency time.Duration
 	for {
 		opcode, args, err = readInstruction(reader)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
-				return ctxErr
+				return 0, ctxErr
 			}
 			var networkError net.Error
-			if stable && errors.As(err, &networkError) && networkError.Timeout() {
+			if latency > 0 && errors.As(err, &networkError) && networkError.Timeout() {
 				_ = writeInstruction(connection, "disconnect")
-				return nil
+				return latency, nil
 			}
-			return fmt.Errorf("wait for guacd connection: %w", err)
+			return 0, fmt.Errorf("wait for guacd connection: %w", err)
 		}
 		switch opcode {
 		case "ready":
@@ -118,8 +119,8 @@ func (tester *Tester) Test(ctx context.Context, asset assets.Asset, value creden
 				continue
 			}
 			_ = writeInstruction(connection, "sync", args[0])
-			if !stable {
-				stable = true
+			if latency == 0 {
+				latency = time.Since(started)
 				_ = connection.SetReadDeadline(time.Now().Add(2 * time.Second))
 			}
 		case "blob":
@@ -127,7 +128,7 @@ func (tester *Tester) Test(ctx context.Context, asset assets.Asset, value creden
 				_ = writeInstruction(connection, "ack", args[0], "", "0")
 			}
 		case "error":
-			return guacdError(args)
+			return 0, guacdError(args)
 		}
 	}
 }

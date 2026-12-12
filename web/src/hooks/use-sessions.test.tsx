@@ -119,12 +119,28 @@ describe("session connection cancellation", () => {
     expect(session.connectionErrors).toEqual({})
   })
 
+  it("bounds the ticket request before starting the next connection", async () => {
+    const connect = vi.spyOn(api, "connectAsset").mockImplementationOnce((_id, _theme, signal) => new Promise((_resolve, reject) => {
+      signal!.addEventListener("abort", () => reject(signal!.reason))
+    })).mockResolvedValue(ticket("next"))
+    await act(async () => { session.open(asset); session.open(second) })
+    await act(async () => vi.advanceTimersByTimeAsync(15_000))
+    expect(connect.mock.calls[0][2]?.aborted).toBe(true)
+    expect(session.connectionErrors[asset.id]).toBe("failed")
+    expect(session.connections[second.id]).toEqual(ticket("next"))
+    await act(async () => session.ready(second.id))
+  })
+
   it("advances the queue when readiness times out", async () => {
     const connect = vi.spyOn(api, "connectAsset").mockResolvedValue(ticket("ticket"))
     await act(async () => { session.open(asset); session.open(second) })
     await act(async () => vi.advanceTimersByTimeAsync(15_000))
     expect(connect).toHaveBeenCalledTimes(2)
     expect(session.connectingIDs.has(asset.id)).toBe(false)
+    expect(session.connections[asset.id]).toBeUndefined()
+    expect(session.connectionErrors[asset.id]).toBe("failed")
+    await act(async () => session.ready(asset.id))
+    expect(session.connectedIDs.has(asset.id)).toBe(false)
     await act(async () => session.ready(second.id))
     expect(vi.getTimerCount()).toBe(0)
   })

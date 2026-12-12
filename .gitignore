@@ -3,6 +3,7 @@
 .vscode/
 .env
 .env.oidc
+awsl-remotex-data-*.tar.gz
 
 data/
 dist/

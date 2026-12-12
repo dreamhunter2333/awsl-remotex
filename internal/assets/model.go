@@ -6,6 +6,10 @@ import (
 	"time"
 )
 
+type InputError string
+
+func (err InputError) Error() string { return string(err) }
+
 var ErrNotFound = errors.New("asset not found")
 
 type Asset struct {
@@ -38,7 +42,12 @@ type Input struct {
 }
 
 type Settings struct {
+	RDP *RDPSettings `json:"rdp,omitempty"`
 	VNC *VNCSettings `json:"vnc,omitempty"`
+}
+
+type RDPSettings struct {
+	IgnoreCert bool `json:"ignoreCert,omitempty"`
 }
 
 type VNCSettings struct {
@@ -58,29 +67,32 @@ func (input *Input) Normalize() error {
 	input.CredentialType = strings.ToLower(strings.TrimSpace(input.CredentialType))
 
 	if input.Name == "" || input.Host == "" {
-		return errors.New("name and host are required")
+		return InputError("name and host are required")
 	}
 	if input.Group == "" {
 		input.Group = "__default__"
 	}
 	defaultPort := DefaultPort(input.Protocol)
 	if defaultPort == 0 {
-		return errors.New("protocol must be ssh, rdp, or vnc")
+		return InputError("protocol must be ssh, rdp, or vnc")
 	}
 	if input.Port == 0 {
 		input.Port = defaultPort
 	}
 	if input.Port < 1 || input.Port > 65535 {
-		return errors.New("port must be between 1 and 65535")
+		return InputError("port must be between 1 and 65535")
 	}
 	if input.CredentialType == "" {
 		input.CredentialType = "prompt"
 	}
 	if input.CredentialType != "prompt" && input.CredentialType != "password" && input.CredentialType != "private-key" {
-		return errors.New("credentialType must be prompt, password, or private-key")
+		return InputError("credentialType must be prompt, password, or private-key")
 	}
 	if input.CredentialType == "private-key" && input.Protocol != "ssh" {
-		return errors.New("private-key credentials are only supported for SSH")
+		return InputError("private-key credentials are only supported for SSH")
+	}
+	if input.Protocol != "rdp" || (input.Settings.RDP != nil && !input.Settings.RDP.IgnoreCert) {
+		input.Settings.RDP = nil
 	}
 	if input.Protocol != "vnc" {
 		input.Settings.VNC = nil
@@ -96,21 +108,21 @@ func (input *Input) Normalize() error {
 	settings.WheelDirection = strings.ToLower(strings.TrimSpace(settings.WheelDirection))
 	settings.ClipboardEncoding = strings.ToUpper(strings.TrimSpace(settings.ClipboardEncoding))
 	if settings.Encodings != "" && settings.Encodings != "tight" {
-		return errors.New("VNC encodings must be tight")
+		return InputError("VNC encodings must be tight")
 	}
 	switch settings.ColorDepth {
 	case 0, 8, 16, 24, 32:
 	default:
-		return errors.New("VNC colorDepth must be 8, 16, 24, or 32")
+		return InputError("VNC colorDepth must be 8, 16, 24, or 32")
 	}
 	if settings.Cursor != "" && settings.Cursor != "remote" {
-		return errors.New("VNC cursor must be remote")
+		return InputError("VNC cursor must be remote")
 	}
 	if settings.WheelDirection != "" && settings.WheelDirection != "reverse" {
-		return errors.New("VNC wheelDirection must be reverse")
+		return InputError("VNC wheelDirection must be reverse")
 	}
 	if settings.ClipboardEncoding != "" && settings.ClipboardEncoding != "UTF-8" {
-		return errors.New("VNC clipboardEncoding must be UTF-8")
+		return InputError("VNC clipboardEncoding must be UTF-8")
 	}
 	if settings == (VNCSettings{}) {
 		input.Settings.VNC = nil

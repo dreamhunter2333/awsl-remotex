@@ -36,7 +36,8 @@ func (store *Store) initialize(ctx context.Context) error {
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
 		)`,
-		`CREATE INDEX IF NOT EXISTS assets_group_name_idx ON assets(group_name, name)`,
+		`DROP INDEX IF EXISTS assets_group_name_idx`,
+		`CREATE INDEX IF NOT EXISTS assets_group_name_nocase_idx ON assets(group_name COLLATE NOCASE, name COLLATE NOCASE)`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("initialize sqlite: %w", err)

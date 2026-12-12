@@ -13,7 +13,6 @@ interface AssetSidebarProps {
   activeAssetId?: string
   selectedAsset?: string
   collapsed: boolean
-  loading: boolean
   error: string
   onAdd: () => void
   onEdit: (asset: Asset) => void
@@ -22,7 +21,7 @@ interface AssetSidebarProps {
 }
 
 export function AssetSidebar({
-  assets, activeAssetId, selectedAsset, collapsed, loading, error, onAdd, onEdit, onSelect, onConnect,
+  assets, activeAssetId, selectedAsset, collapsed, error, onAdd, onEdit, onSelect, onConnect,
 }: AssetSidebarProps) {
   const { t } = usePreferences()
   const [query, setQuery] = useState("")
@@ -60,9 +59,8 @@ export function AssetSidebar({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        {loading && <p className="px-2 py-3 text-xs text-[var(--muted)]">{t("loadingAssets")}</p>}
         {error && <p className="px-2 py-3 text-xs text-[var(--danger)]">{error}</p>}
-        {!loading && !error && groups.length === 0 && !collapsed && <div className="px-2 py-8 text-center text-xs text-[var(--muted)]">{t("noAssets")}</div>}
+        {!error && groups.length === 0 && !collapsed && <div className="px-2 py-8 text-center text-xs text-[var(--muted)]">{t("noAssets")}</div>}
         {groups.map(([group, groupAssets]) => (
           <section key={group} className="mb-4">
             <div className="mb-1 flex h-6 items-center justify-between px-2 text-[10px] font-semibold tracking-wide text-[var(--subtle)]">

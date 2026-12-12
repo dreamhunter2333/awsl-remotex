@@ -45,3 +45,14 @@ func TestConnectionParametersVNCDefaults(t *testing.T) {
 		t.Fatalf("unexpected VNC clipboard encoding override: %#v", parameters)
 	}
 }
+
+func TestRDPCertificateVerification(t *testing.T) {
+	asset := assets.Asset{Protocol: "rdp"}
+	if ConnectionParameters(asset, credential.Value{}, "dark")["ignore-cert"] != "false" {
+		t.Fatal("certificate verification must be enabled by default")
+	}
+	asset.Settings.RDP = &assets.RDPSettings{IgnoreCert: true}
+	if ConnectionParameters(asset, credential.Value{}, "dark")["ignore-cert"] != "true" {
+		t.Fatal("ignored explicit certificate exception")
+	}
+}

@@ -12,7 +12,7 @@
 | `DATABASE_PATH` | `data/awsl-remotex.db` | SQLite file path / SQLite 文件路径 |
 | `WEB_DIR` | `web/dist` | Built frontend directory / 前端构建目录 |
 | `AUTH_USERNAME` | `admin` | Login username when authentication is enabled / 启用认证后的登录用户名 |
-| `AUTH_PASSWORD` | empty | Enables password sign-in alongside any OIDC providers / 启用可与 OIDC 并存的密码登录 |
+| `AUTH_PASSWORD` | empty | Enables password login alongside OIDC. Leading and trailing spaces are preserved. Whitespace-only values are rejected. / 可与 OIDC 同时启用。保留首尾空格，拒绝全空白密码 |
 | `OIDC_PROVIDERS_<ID>_NAME` | provider ID | Optional sign-in button name / 可选的登录按钮显示名 |
 | `OIDC_PROVIDERS_<ID>_ISSUER` | — | HTTPS issuer URL / OIDC 签发方 HTTPS 地址 |
 | `OIDC_PROVIDERS_<ID>_CLIENT_ID` | — | Registered OIDC client ID / 已注册的 OIDC 客户端 ID |
@@ -84,20 +84,22 @@ See [Operations](operations.md) for safe backup and restore procedures.
 
 - Language, theme, sidebar state, open tabs, activity timestamps, and custom key combinations are stored in browser local storage.
 - The soft-keyboard button is visible on detected touch devices. The send-keys menu is available on desktop and touch devices.
+- RDP verifies certificates by default, including for existing assets. For a trusted host with a self-signed certificate, enable the certificate exception in its asset dialog if necessary.
 - RDP sessions start muted. Use the Audio button in the session toolbar when the remote desktop supports audio redirection. Muting stops playback immediately, and reconnecting starts muted again.
 - Custom key combinations can be recorded from the active session, entered by name (`Ctrl+Shift+T`, `CapsLock`), or entered as raw X11 keysyms (`Ctrl+0x1008FF13`). The menu separately lists common special keys.
 - While an active session is connected, the Guacamole keyboard listens at document level and routes capturable page keyboard input to that session. Opening a modal dialog suspends remote keyboard capture so its form controls receive input locally. Mouse clicks on surrounding controls keep their normal behavior.
 - Browser- and operating-system-reserved shortcuts may not be recordable from the physical keyboard. Add those combinations by name or raw keysym and send them from the menu instead.
-- The PWA checks for updates on registration, foreground return, and every 15 minutes; a new worker activates automatically.
+- The PWA checks for updates on registration, foreground return, and every 15 minutes. A new worker activates automatically. An open session or dialog defers the page update until the next navigation.
 - On iOS/iPadOS, reinstall an existing PWA if manifest or status-bar metadata changes.
 - iOS/iPadOS standalone PWAs use an invisible, theme-colored 11px fixed strip to work around the system-level top blur, based on this [WebKit fixed-edge investigation](https://zenn.dev/uakihir0/articles/260920-ios27-pwa-blur). This relies on WebKit behavior rather than a supported API, so OS updates may change its effectiveness. The strip does not add spacing or intercept input.
 
 - 语言、主题、侧边栏、已打开 Tab、活动时间和自定义快捷键保存在浏览器本地存储中。
 - 软键盘按钮在检测到触屏设备时显示；发送按键菜单在桌面端和触屏端均可用。
+- 升级后已有和新增 RDP 资产都默认校验证书。可信网络中的自签名主机如有需要，可在资产编辑弹窗中勾选“跳过 RDP 证书验证”。
 - RDP 会话默认静音。远端支持声音重定向时，可通过会话工具栏的声音按钮开启播放。关闭会立即静音，重连后恢复静音。
 - 自定义快捷键可以从活动会话直接录制，也可输入名称（`Ctrl+Shift+T`、`CapsLock`）或原始 X11 keysym（`Ctrl+0x1008FF13`）；菜单会单独列出常用特殊键。
 - 活动会话连接后，Guacamole 在文档级监听键盘，并将网页能捕获的输入路由到该会话；打开模态弹窗会暂停远程键盘捕获，使表单控件在本地接收输入。其他控件的鼠标点击行为不变。
 - 浏览器或操作系统保留的快捷键可能无法从物理键盘录制；可改用按键名称或原始 keysym 添加，再从菜单发送。
-- PWA 会在注册、回到前台以及每 15 分钟检查更新，并自动激活新版本。
+- PWA 会在注册、回到前台以及每 15 分钟检查更新，并自动激活新版本。有会话或弹窗打开时，页面会在下次加载时更新。
 - iOS/iPadOS 的清单或状态栏元数据变化后，应重新安装已有 PWA。
 - iOS/iPadOS 独立 PWA 使用不可见、跟随主题的 11px 顶部固定元素，规避系统顶部模糊；它依赖 WebKit 的实现行为而非正式 API，系统更新可能影响效果，不增加间距或拦截输入。

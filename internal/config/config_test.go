@@ -34,3 +34,10 @@ func TestRejectLegacyOIDCVariables(t *testing.T) {
 		t.Fatalf("expected named OIDC configuration error, got %v", err)
 	}
 }
+
+func TestRejectWhitespaceOnlyPassword(t *testing.T) {
+	t.Setenv("AUTH_PASSWORD", " \t ")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "AUTH_PASSWORD") {
+		t.Fatalf("expected invalid password configuration, got %v", err)
+	}
+}

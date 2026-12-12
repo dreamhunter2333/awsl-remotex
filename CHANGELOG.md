@@ -2,6 +2,14 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.36 - 2026-12-12
+
+- Verify RDP certificates by default for new and existing assets. See [upgrade notes](docs/operations.md) for self-signed certificates and password handling.
+- Require fresh credentials when the target or username changes. Use the same private key and passphrase rules for testing and saving.
+- Restore remote keyboard input after asset edits, pause clipboard sync during local asset entry and clear cancelled forms.
+- Show the connected asset in live tabs, time out stalled connections and preserve saved tabs when loading fails.
+- Defer PWA reloads during sessions, report connection latency without the stability wait and check the Guacamole connector on readiness.
+
 ## v0.2.35 - 2026-12-04
 
 - Refresh the sign-in page and give each OIDC provider its own full-width button with a centered icon and label.
