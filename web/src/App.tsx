@@ -11,7 +11,7 @@ import { SessionActions } from "@/components/session-actions"
 import { SessionViewport } from "@/components/session"
 import { SessionTabs } from "@/components/session-tabs"
 import { Button } from "@/components/ui/button"
-import { api, completeOIDC, expireSession, sessionExpiredEvent, type Asset, type AssetInput, type AuthStatus } from "@/lib/api"
+import { api, completeOIDC, expireSession, lastOIDCProvider, sessionExpiredEvent, startOIDC, type Asset, type AssetInput, type AuthStatus } from "@/lib/api"
 import { getAudioContextConstructor } from "@/lib/guacamole-audio"
 import type { ClipboardDirection } from "@/lib/guacamole-session"
 import { readLocalStorage, writeLocalStorage } from "@/lib/local-storage"
@@ -66,55 +66,84 @@ export default function App() {
     setAuthStatus((status) => status && { ...status, authenticated: false })
   }, [])
 
-  const loadWorkspace = useCallback(async (signal: AbortSignal) => {
-    let status = await api.authStatus(signal)
-    if (signal.aborted) return
-    try {
-      if (!status.authenticated && status.proxyJWT) {
-        await api.loginProxyJWT(signal)
-        status = await api.authStatus(signal)
-      }
-    } finally {
-      if (!signal.aborted) setAuthStatus(status)
-    }
-    if (signal.aborted || !status.authenticated) return
-    const currentAssets = await api.listAssets(signal)
-    if (signal.aborted) return
-    setAssets(currentAssets)
-    setAssetsLoaded(true)
-  }, [])
-
-  useEffect(() => {
-    const onExpired = () => {
-      void resetSessions()
-      clearWorkspace()
-    }
-    window.addEventListener(sessionExpiredEvent, onExpired)
-    return () => window.removeEventListener(sessionExpiredEvent, onExpired)
-  }, [clearWorkspace, resetSessions])
-
-  useEffect(() => {
-    if (!authStatus?.authenticated || authStatus.sessionExpiresInMs === undefined) return
-    const timer = window.setTimeout(expireSession, authStatus.sessionExpiresInMs)
-    return () => window.clearTimeout(timer)
-  }, [authStatus])
-
-  useEffect(() => {
+  const openWorkspace = useCallback(async (mode: "auto" | "manual" | "proxy-expired" = "auto") => {
+    workspaceRequest.current?.abort()
     const request = new AbortController()
     const { signal } = request
     workspaceRequest.current = request
-    completeOIDC()
-      .catch(() => {
+    setError("")
+    setOIDCCallbackFailed(false)
+    let status: AuthStatus | undefined
+    try {
+      const callback = await completeOIDC().catch(() => {
         if (!signal.aborted) setOIDCCallbackFailed(true)
+        return true
       })
-      .then(() => {
-        if (!signal.aborted) return loadWorkspace(signal)
-      })
-      .catch((reason: Error) => {
-        if (!signal.aborted) setError(reason.message)
-      })
+      if (signal.aborted) return
+      status = await api.authStatus(signal)
+      if (signal.aborted) return
+      const canResume = !status.authenticated && !callback && (mode === "manual" || !api.autoLoginPaused())
+      if (canResume && status.proxyJWT) {
+        await api.loginProxyJWT(signal)
+        if (signal.aborted) return
+        status = await api.authStatus(signal)
+        if (signal.aborted) return
+      } else if (canResume) {
+        const provider = lastOIDCProvider(status)
+        if (provider) return await startOIDC(provider, signal)
+      }
+      setAuthStatus(status)
+      if (!status.authenticated) return
+      const currentAssets = await api.listAssets(signal)
+      if (signal.aborted) return
+      setAssets(currentAssets)
+      setAssetsLoaded(true)
+    } catch (reason) {
+      if (signal.aborted) return
+      if (mode === "proxy-expired" && !status) return window.location.reload()
+      if (status) setAuthStatus(status)
+      setError(reason instanceof Error ? reason.message : "Authentication failed")
+    }
+  }, [])
+
+  const finishLogin = () => openWorkspace("manual")
+
+  useEffect(() => {
+    const onExpired = () => {
+      if (loggingOutRef.current) return
+      const resume = Boolean(assetsLoaded && authStatus && (authStatus.proxyJWT || lastOIDCProvider(authStatus)))
+      void resetSessions(resume)
+      clearWorkspace()
+      if (!resume) return
+      setAuthStatus(undefined)
+      void openWorkspace(authStatus?.proxyJWT ? "proxy-expired" : "auto")
+    }
+    window.addEventListener(sessionExpiredEvent, onExpired)
+    return () => window.removeEventListener(sessionExpiredEvent, onExpired)
+  }, [assetsLoaded, authStatus, clearWorkspace, openWorkspace, resetSessions])
+
+  useEffect(() => {
+    if (!authStatus?.authenticated || authStatus.sessionExpiresInMs === undefined) return
+    const expires = Date.now() + authStatus.sessionExpiresInMs
+    let timer: number
+    const check = () => {
+      window.clearTimeout(timer)
+      const remaining = expires - Date.now()
+      if (remaining <= 0) return expireSession()
+      timer = window.setTimeout(check, Math.min(remaining, 2_147_483_647))
+    }
+    check()
+    document.addEventListener("visibilitychange", check)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener("visibilitychange", check)
+    }
+  }, [authStatus])
+
+  useEffect(() => {
+    void openWorkspace()
     return () => workspaceRequest.current?.abort()
-  }, [loadWorkspace])
+  }, [openWorkspace])
 
   useEffect(() => {
     const onFullscreenChange = () => setFullscreen(document.fullscreenElement === sessionLayoutRef.current)
@@ -169,20 +198,6 @@ export default function App() {
   const openDialog = (asset?: Asset) => {
     setEditingAsset(asset)
     setDialogOpen(true)
-  }
-
-  const finishLogin = async () => {
-    workspaceRequest.current?.abort()
-    const request = new AbortController()
-    const { signal } = request
-    workspaceRequest.current = request
-    setError("")
-    setOIDCCallbackFailed(false)
-    try {
-      await loadWorkspace(signal)
-    } catch (reason) {
-      if (!signal.aborted) setError(reason instanceof Error ? reason.message : t("connectionFailed"))
-    }
   }
 
   const logout = async () => {

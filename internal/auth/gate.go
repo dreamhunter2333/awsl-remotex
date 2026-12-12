@@ -13,11 +13,11 @@ import (
 )
 
 const (
-	issuer          = "awsl-remotex"
-	apiAudience     = "awsl-remotex-api"
-	tunnelAudience  = "awsl-remotex-tunnel"
-	sessionLifetime = 8 * time.Hour
-	tunnelLifetime  = 30 * time.Second
+	issuer            = "awsl-remotex"
+	apiAudience       = "awsl-remotex-api"
+	tunnelAudience    = "awsl-remotex-tunnel"
+	DefaultSessionTTL = 8 * time.Hour
+	tunnelLifetime    = 30 * time.Second
 )
 
 type claims struct {
@@ -32,16 +32,20 @@ type sessionRecord struct {
 }
 
 type Gate struct {
-	username  []byte
-	password  []byte
-	required  bool
-	key       []byte
-	mu        sync.Mutex
-	sessions  map[string]sessionRecord
-	nextSweep time.Time
+	username   []byte
+	password   []byte
+	required   bool
+	sessionTTL time.Duration
+	key        []byte
+	mu         sync.Mutex
+	sessions   map[string]sessionRecord
+	nextSweep  time.Time
 }
 
-func New(username, password string, externalLoginEnabled bool) *Gate {
+func New(username, password string, externalLoginEnabled bool, sessionTTL time.Duration) *Gate {
+	if sessionTTL <= 0 {
+		sessionTTL = DefaultSessionTTL
+	}
 	username = strings.TrimSpace(username)
 	if username == "" {
 		username = "admin"
@@ -49,11 +53,12 @@ func New(username, password string, externalLoginEnabled bool) *Gate {
 	key := make([]byte, 32)
 	rand.Read(key)
 	return &Gate{
-		username: []byte(username),
-		password: []byte(password),
-		required: password != "" || externalLoginEnabled,
-		key:      key,
-		sessions: make(map[string]sessionRecord),
+		username:   []byte(username),
+		password:   []byte(password),
+		required:   password != "" || externalLoginEnabled,
+		sessionTTL: sessionTTL,
+		key:        key,
+		sessions:   make(map[string]sessionRecord),
 	}
 }
 
@@ -72,7 +77,7 @@ func (gate *Gate) CheckPassword(username, password string) bool {
 }
 
 func (gate *Gate) IssueSession(subject string, limit time.Time) (string, error) {
-	expires := time.Now().Add(sessionLifetime)
+	expires := time.Now().Add(gate.sessionTTL)
 	if !limit.IsZero() && limit.Before(expires) {
 		expires = limit
 	}

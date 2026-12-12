@@ -35,6 +35,7 @@ type Config struct {
 	GuacdTester        *guacamole.Tester
 	AuthUsername       string
 	AuthPassword       string
+	AuthSessionTTL     time.Duration
 	OIDCProviders      []*auth.OIDC
 	ProxyJWT           *auth.ProxyJWT
 	SessionIdleTimeout time.Duration
@@ -51,7 +52,7 @@ func New(store *database.Store, logger *slog.Logger, config Config) (http.Handle
 		logger:             logger,
 		webDir:             config.WebDir,
 		guacd:              config.GuacdTester,
-		auth:               auth.New(config.AuthUsername, config.AuthPassword, len(config.OIDCProviders) > 0 || config.ProxyJWT != nil),
+		auth:               auth.New(config.AuthUsername, config.AuthPassword, len(config.OIDCProviders) > 0 || config.ProxyJWT != nil, config.AuthSessionTTL),
 		oidcProviders:      config.OIDCProviders,
 		proxyJWT:           config.ProxyJWT,
 		guacamoleUpstream:  upstream,

@@ -224,7 +224,7 @@ PROXY_JWT_AUTH_AUDIENCE=your-access-application-aud-tag
 PROXY_JWT_AUTH_JWKS_URL=https://your-team.cloudflareaccess.com/cdn-cgi/access/certs
 ```
 
-RemoteX verifies the RS256 signature with the configured HTTPS JWKS and checks the issuer, audience, subject, expiry and any `nbf` claim before issuing its own Bearer JWT. It caches the keys and refetches them for new signing keys. The RemoteX session expires at the earlier of eight hours or the proxy JWT expiry. With Tinyauth OIDC configured on the same instance, requests without the proxy header can use OIDC. / RemoteX 用配置的 HTTPS JWKS 验证 RS256 签名，并校验签发方、受众、主体、过期时间和可选的 `nbf`，通过后签发自己的 Bearer JWT。后端缓存公钥，遇到新签名密钥时重新拉取。会话最多八小时，且不会超过代理 JWT 的有效期。同一实例也可以启用 Tinyauth OIDC，未携带代理请求头的请求可以走 OIDC。
+RemoteX verifies the RS256 signature with the configured HTTPS JWKS and checks the issuer, audience, subject, expiry and any `nbf` claim before issuing its own Bearer JWT. It caches the keys and refetches them for new signing keys. The RemoteX session expires at the earlier of the configured `AUTH_SESSION_TTL` (default `8h`) or the proxy JWT expiry. With Tinyauth OIDC configured on the same instance, requests without the proxy header can use OIDC. / RemoteX 用配置的 HTTPS JWKS 验证 RS256 签名，并校验签发方、受众、主体、过期时间和可选的 `nbf`，通过后签发自己的 Bearer JWT。后端缓存公钥，遇到新签名密钥时重新拉取。会话时长由 `AUTH_SESSION_TTL` 控制（默认 8 小时），且不会超过代理 JWT 的有效期。同一实例也可以启用 Tinyauth OIDC，未携带代理请求头的请求可以走 OIDC。
 
 ### Tinyauth (OpenID Connect)
 

@@ -213,7 +213,7 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
     return handlesRef.current.get(id)?.captureKeys(onComplete)
   }, [])
 
-  const reset = useCallback(() => {
+  const reset = useCallback((preserveTabs = false) => {
     cancelAllConnections()
     updateConnecting()
     updateSessions([])
@@ -228,7 +228,7 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
     activityRef.current = {}
     setIdleClosed("")
     restoredRef.current = false
-    clearSessions()
+    if (!preserveTabs) clearSessions()
     return Promise.allSettled(disconnections)
   }, [cancelAllConnections, updateConnecting, updateSessions, updateConnections])
 

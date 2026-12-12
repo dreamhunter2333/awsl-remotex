@@ -18,6 +18,7 @@ type Config struct {
 	WebDirectory        string
 	AuthUsername        string
 	AuthPassword        string
+	AuthSessionTTL      time.Duration
 	OIDCProviders       []auth.OIDCConfig
 	ProxyJWTEnabled     bool
 	ProxyJWTHeader      string
@@ -37,6 +38,10 @@ func Load() (Config, error) {
 	if err != nil || idleTimeout <= 0 {
 		return Config{}, fmt.Errorf("SESSION_IDLE_TIMEOUT must be a positive duration")
 	}
+	sessionTTL, err := time.ParseDuration(value("AUTH_SESSION_TTL", auth.DefaultSessionTTL.String()))
+	if err != nil || sessionTTL < time.Second {
+		return Config{}, fmt.Errorf("AUTH_SESSION_TTL must be at least 1s")
+	}
 	password := os.Getenv("AUTH_PASSWORD")
 	if password != "" && strings.TrimSpace(password) == "" {
 		return Config{}, fmt.Errorf("AUTH_PASSWORD cannot contain only whitespace")
@@ -55,6 +60,7 @@ func Load() (Config, error) {
 		WebDirectory:        value("WEB_DIR", "web/dist"),
 		AuthUsername:        value("AUTH_USERNAME", "admin"),
 		AuthPassword:        password,
+		AuthSessionTTL:      sessionTTL,
 		OIDCProviders:       providers,
 		ProxyJWTEnabled:     proxyJWTEnabled,
 		ProxyJWTHeader:      os.Getenv("PROXY_JWT_AUTH_HEADER"),

@@ -11,7 +11,7 @@ import (
 )
 
 func TestJWTAuthentication(t *testing.T) {
-	gate := New("", "secret", false)
+	gate := New("", "secret", false, 72*time.Hour)
 	if !gate.CheckPassword("admin", "secret") || gate.CheckPassword("admin", "wrong") || gate.CheckPassword("other", "secret") {
 		t.Fatal("unexpected password validation")
 	}
@@ -29,7 +29,10 @@ func TestJWTAuthentication(t *testing.T) {
 	if !gate.Authenticated(request) {
 		t.Fatal("rejected signed JWT")
 	}
-	if New("", "secret", false).Authenticated(request) {
+	if ttl := time.Until(gate.SessionExpiry(request)); ttl < 72*time.Hour-2*time.Second || ttl > 72*time.Hour {
+		t.Fatalf("unexpected login lifetime: %s", ttl)
+	}
+	if New("", "secret", false, 0).Authenticated(request) {
 		t.Fatal("accepted a JWT from another process")
 	}
 	parts := strings.Split(token, ".")
@@ -53,7 +56,7 @@ func TestJWTAuthentication(t *testing.T) {
 }
 
 func TestTunnelJWTIsScopedAndSingleUse(t *testing.T) {
-	gate := New("operator", "secret", false)
+	gate := New("operator", "secret", false, 0)
 	session, err := gate.IssueSession("operator", time.Time{})
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +97,7 @@ func TestTunnelJWTIsScopedAndSingleUse(t *testing.T) {
 
 func TestTunnelExpiresWithParentSession(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		gate := New("operator", "secret", false)
+		gate := New("operator", "secret", false, 0)
 		bearer, err := gate.sign("operator", apiAudience, "", time.Now().Add(2*time.Minute))
 		if err != nil {
 			t.Fatal(err)
@@ -124,16 +127,16 @@ func TestTunnelExpiresWithParentSession(t *testing.T) {
 
 func TestAuthenticationRequiredForOIDCWithoutPassword(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	if New("", "", true).Authenticated(request) {
+	if New("", "", true, 0).Authenticated(request) {
 		t.Fatal("OIDC must require authentication")
 	}
-	if !New("", "", false).Authenticated(request) {
+	if !New("", "", false, 0).Authenticated(request) {
 		t.Fatal("no credentials configured should allow requests")
 	}
 }
 
 func TestPasswordPreservesSpaces(t *testing.T) {
-	gate := New("operator", " secret ", false)
+	gate := New("operator", " secret ", false, 0)
 	if !gate.CheckPassword("operator", " secret ") || gate.CheckPassword("operator", "secret") {
 		t.Fatal("password must match exactly")
 	}

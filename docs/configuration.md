@@ -13,6 +13,7 @@
 | `WEB_DIR` | `web/dist` | Built frontend directory / 前端构建目录 |
 | `AUTH_USERNAME` | `admin` | Login username when authentication is enabled / 启用认证后的登录用户名 |
 | `AUTH_PASSWORD` | empty | Enables password login alongside OIDC. Leading and trailing spaces are preserved. Whitespace-only values are rejected. / 可与 OIDC 同时启用。保留首尾空格，拒绝全空白密码 |
+| `AUTH_SESSION_TTL` | `8h` | Login lifetime as a Go duration, at least `1s`. Set `168h` for seven days. Proxy JWT expiry still applies. / 登录有效期，最短 `1s`。七天可设为 `168h`，代理登录仍受上游 JWT 有效期限制 |
 | `OIDC_PROVIDERS_<ID>_NAME` | provider ID | Optional sign-in button name / 可选的登录按钮显示名 |
 | `OIDC_PROVIDERS_<ID>_ISSUER` | — | HTTPS issuer URL / OIDC 签发方 HTTPS 地址 |
 | `OIDC_PROVIDERS_<ID>_CLIENT_ID` | — | Registered OIDC client ID / 已注册的 OIDC 客户端 ID |

@@ -158,7 +158,7 @@ for (const [name, clientId, callback] of [
   ["Tinyauth", "remotex-e2e", "/auth/callback/tinyauth"],
   ["Work SSO", "remotex-work-e2e", "/auth/callback/work"],
 ]) {
-  test(`${name} OIDC signs in and issues a cookie-free RemoteX JWT`, async ({ page, request }) => {
+  test(`${name} OIDC signs in and issues a cookie-free RemoteX JWT`, async ({ page, request, context }) => {
     const app = "https://oidc.remotex.test"
     const issuer = "https://auth.remotex.test"
     expect((await request.get(`${app}/api/assets`)).status()).toBe(401)
@@ -166,13 +166,14 @@ for (const [name, clientId, callback] of [
     await expect(page.getByLabel("Username")).toBeVisible()
     await expect(page.getByRole("button", { name: "Sign in with Tinyauth", exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "Sign in with Work SSO", exact: true })).toBeVisible()
-    const authorization = page.waitForRequest((request) => {
+    const authorization = (target: Page) => target.waitForRequest((request) => {
       const url = new URL(request.url())
       return url.origin === issuer && url.searchParams.get("client_id") === clientId &&
         url.searchParams.get("redirect_uri") === `${app}${callback}`
     })
+    const first = authorization(page)
     await page.getByRole("button", { name: `Sign in with ${name}`, exact: true }).click()
-    await authorization
+    await first
     await expect(page).toHaveURL((url) => url.origin === issuer)
     await page.getByLabel("Username").fill(login.username)
     await page.getByLabel("Password", { exact: true }).fill("fixture-oidc-password")
@@ -190,8 +191,37 @@ for (const [name, clientId, callback] of [
     const headers = { Authorization: `Bearer ${token}` }
     expect(await (await request.get(`${app}/api/auth/status`, { headers })).json()).toMatchObject({ required: true, authenticated: true, password: true })
 
-    await signOut.click()
-    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
+    expect((await request.delete(`${app}/api/auth/session`, { headers })).status()).toBe(204)
+    const next = authorization(page)
+    await page.goto(`${app}/?workspace=1#remote`)
+    await next
+    await expect(authorize.or(signOut)).toBeVisible()
+    if (await authorize.isVisible()) await authorize.click()
+    await expect(page).toHaveURL(`${app}/?workspace=1#remote`)
+    await expect(signOut).toBeVisible()
+    const renewed = await page.evaluate(() => sessionStorage.getItem("awsl-remotex.jwt"))
+    expect(renewed).toBeTruthy()
+    expect(renewed).not.toBe(token)
+    await page.close()
+    const reopened = await context.newPage()
+    const resume = authorization(reopened)
+    await reopened.goto(app)
+    await resume
+    const consent = reopened.getByRole("button", { name: "Authorize", exact: true }).and(reopened.locator("button:enabled"))
+    const logout = reopened.getByRole("button", { name: "Sign out" })
+    await expect(consent.or(logout)).toBeVisible()
+    if (await consent.isVisible()) await consent.click()
+    await expect(logout).toBeVisible()
+    const fresh = await reopened.evaluate(() => sessionStorage.getItem("awsl-remotex.jwt"))
+    expect(fresh).toBeTruthy()
+    expect(fresh).not.toBe(renewed)
+    headers.Authorization = `Bearer ${fresh}`
+    await logout.click()
+    await expect(reopened.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
+    await reopened.close()
+    const signedOut = await context.newPage()
+    await signedOut.goto(app)
+    await expect(signedOut.getByLabel("Username")).toBeVisible()
     await expect.poll(async () => (await request.get(`${app}/api/assets`, { headers })).status()).toBe(401)
   })
 }
@@ -220,11 +250,27 @@ test("a verified proxy JWT signs in automatically on the same server as Tinyauth
     expect(await internal.json()).toContainEqual(expect.objectContaining({ id }))
 
     await page.reload()
+    await expect(assetButton(page, asset.name)).toBeVisible()
+    expect((await request.delete(`${app}/api/auth/session`, { headers })).status()).toBe(204)
+    const renewal = page.waitForResponse((response) =>
+      response.url() === `${app}/api/auth/session` && response.request().method() === "POST",
+    )
     await assetButton(page, asset.name).dblclick()
+    expect((await renewal).status()).toBe(200)
     await expectConnected(page, asset.name)
+    const renewed = await page.evaluate(() => sessionStorage.getItem("awsl-remotex.jwt"))
+    expect(renewed).not.toBe(token)
+    headers.Authorization = `Bearer ${renewed}`
   } finally {
     await request.delete(`${app}/api/assets/${id}`, { headers })
   }
+  await page.getByRole("button", { name: "Sign out" }).click()
+  const signInButton = page.getByRole("button", { name: "Sign in", exact: true })
+  await expect(signInButton).toBeVisible()
+  await page.reload()
+  await expect(signInButton).toBeVisible()
+  await signInButton.click()
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible()
 })
 
 test("asset CRUD, connection probe, sidebar, theme, and settings", async ({ page, request }) => {

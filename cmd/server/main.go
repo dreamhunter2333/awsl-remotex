@@ -78,6 +78,7 @@ func main() {
 		GuacdTester:        guacdTester,
 		AuthUsername:       settings.AuthUsername,
 		AuthPassword:       settings.AuthPassword,
+		AuthSessionTTL:     settings.AuthSessionTTL,
 		OIDCProviders:      oidcProviders,
 		ProxyJWT:           proxyJWT,
 		SessionIdleTimeout: settings.SessionIdleTimeout,

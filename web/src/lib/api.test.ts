@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { api, completeOIDC } from "./api"
+import { api, completeOIDC, lastOIDCProvider, startOIDC } from "./api"
+
+beforeEach(() => {
+  const storage = new Map<string, string>()
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  })
+})
 
 afterEach(() => {
   sessionStorage.clear()
@@ -18,7 +27,9 @@ it("uses the login JWT for API and tunnel requests and clears it on logout", asy
     .mockResolvedValueOnce(Response.json({ authenticated: false }))
   vi.stubGlobal("fetch", fetch)
 
+  localStorage.setItem("awsl-remotex.oidc-provider", "fixture")
   await api.login("operator", "password")
+  expect(localStorage.getItem("awsl-remotex.oidc-provider")).toBeNull()
   await api.listAssets()
   await expect(api.tunnelTicket(new AbortController().signal)).resolves.toBe("tunnel.jwt")
   await api.logout()
@@ -43,7 +54,13 @@ it("exchanges the OIDC code once and removes it from the browser URL", async () 
     body: JSON.stringify({ code: "one-time-code", provider: "fixture", callbackUrl: authorization.callbackUrl, verifier: "verifier", nonce: "nonce" }),
   }))
   expect(sessionStorage.getItem("awsl-remotex.jwt")).toBe("oidc.jwt")
+  expect(localStorage.getItem("awsl-remotex.oidc-provider")).toBe("fixture")
+  expect(localStorage.getItem("awsl-remotex.jwt")).toBeNull()
   expect(window.location.pathname + window.location.search).toBe("/")
+  const status = { required: true, authenticated: false, password: true, oidcProviders: [{ id: "fixture", name: "Fixture" }], sessionIdleSeconds: 60 }
+  expect(lastOIDCProvider(status)).toBe("fixture")
+  localStorage.removeItem("awsl-remotex.oidc-provider")
+  expect(lastOIDCProvider(status)).toBeUndefined()
 
   for (const callback of [
     "/auth/callback/fixture?code=another-code&state=wrong",
@@ -55,6 +72,19 @@ it("exchanges the OIDC code once and removes it from the browser URL", async () 
     await expect(completeOIDC()).rejects.toThrow("Invalid OIDC callback")
   }
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it("allows another automatic sign-in after an OIDC start request fails", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
+  await expect(startOIDC("fixture")).rejects.toThrow("offline")
+  expect(api.autoLoginPaused()).toBe(false)
+})
+
+it("keeps the last OIDC provider across proxy JWT exchanges", async () => {
+  localStorage.setItem("awsl-remotex.oidc-provider", "fixture")
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ token: "proxy.jwt" })))
+  await api.loginProxyJWT(new AbortController().signal)
+  expect(localStorage.getItem("awsl-remotex.oidc-provider")).toBe("fixture")
 })
 
 it("does not discard a newer JWT when an older request fails", async () => {
