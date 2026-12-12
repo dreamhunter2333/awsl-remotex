@@ -473,7 +473,7 @@ test("RDP accepts a self-signed certificate by default and persists strict verif
     await edit.click()
     await expect(skip).toBeChecked()
     await probe.click()
-    await expect(dialog.getByRole("status")).toContainText("Connected in")
+    await expect(dialog.getByRole("status")).toContainText("RDP server reachable")
     await skip.uncheck()
     await dialog.getByRole("button", { name: "Save changes" }).click()
     await expect(dialog).toBeHidden()
