@@ -2,9 +2,10 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
-## v0.2.37 - 2026-12-12
+## v0.2.38 - 2026-12-12
 
-- Restore RDP connections to self-signed hosts by default. To require certificate verification after upgrading from v0.2.36, clear “Skip RDP certificate verification” and save the asset. See the [upgrade notes](docs/operations.md).
+- Restore RDP connections to self-signed hosts by default. Select “Verify RDP certificate” only when you want strict verification for an asset. See the [upgrade notes](docs/operations.md).
+- The v0.2.37 tag was created without publishing a container image. Upgrade directly from v0.2.36 to v0.2.38.
 
 ## v0.2.36 - 2026-12-12
 
