@@ -53,7 +53,7 @@ export function AssetSidebar({
       collapsed ? "-translate-x-full border-r-0 sm:translate-x-0" : "translate-x-0 border-r border-[var(--border)]",
     )}>
       <div className="flex h-13 sm:h-11 shrink-0 items-center border-b border-[var(--border)] px-2.5">
-        <label className="flex h-10 sm:h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--input)] px-2 transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]">
+        <label className="flex h-10 sm:h-7.5 min-w-0 flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--input)] px-2 transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]">
           <Search className="size-3.5 shrink-0 text-[var(--subtle)]" />
           <input
             data-local-keyboard
@@ -62,7 +62,7 @@ export function AssetSidebar({
               setQuery(event.target.value)
               onSelect(undefined)
             }}
-            className="min-w-0 flex-1 bg-transparent text-base sm:text-[13px] text-[var(--foreground)] outline-none placeholder:text-[var(--subtle)]"
+            className="min-w-0 flex-1 bg-transparent text-base sm:text-[11px] text-[var(--foreground)] outline-none placeholder:text-[var(--subtle)]"
             placeholder={t("filterConnections")}
             aria-label={t("filterConnections")}
           />
@@ -80,7 +80,7 @@ export function AssetSidebar({
         )}</div>}
         {groups.map(([group, groupAssets]) => (
           <section key={group} className="mb-4">
-            <div className="mb-1 flex h-6 items-center justify-between px-2 text-xs font-semibold tracking-wide text-[var(--subtle)]">
+            <div className="mb-1 flex h-6 items-center justify-between px-2 text-[10px] font-semibold tracking-wide text-[var(--subtle)]">
               <span className="truncate">{displayGroup(group, t("defaultGroup"))}</span>
               <span>{groupAssets.length}</span>
             </div>
@@ -102,7 +102,7 @@ export function AssetSidebar({
       </div>
 
       <div className="flex justify-start border-t border-[var(--border)] p-2">
-        <Button variant="ghost" size="sm" onClick={onAdd} className="w-full justify-start"><Plus className="size-3.5" />{t("addAsset")}</Button>
+        <Button variant="ghost" size="sm" onClick={onAdd} className="w-full justify-start sm:h-7 sm:text-[11px]"><Plus className="size-3.5" />{t("addAsset")}</Button>
       </div>
     </aside>
   )

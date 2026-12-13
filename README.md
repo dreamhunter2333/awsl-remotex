@@ -164,7 +164,7 @@ The full configuration, official `guacd` fallback, reverse-proxy requirements, a
 1. Add an SSH, RDP, or VNC asset from the bottom of the sidebar.
 2. On desktop, click an asset to preview it, then press Enter or click Connect. Double-click to connect directly. On narrow screens, tap once to connect and close the drawer.
 3. Open the editor to update, test, or delete a connection.
-4. Switch sessions in the tab bar. Closing the last tab exits fullscreen.
+4. Switch sessions in the compact tab bar. If the tabs overflow, the active tab scrolls into view. Closing the last tab exits fullscreen.
 
 Reloading a window restores its own eligible tabs, starting with the active one. A fresh window uses the last workspace where you opened, selected, or closed a tab.
 
