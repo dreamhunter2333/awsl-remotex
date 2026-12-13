@@ -45,7 +45,7 @@ export class GuacamoleSession {
   private generation = 0
   private keyboard?: DocumentKeyboardRegistration
   private clipboardRevision = 0
-  private clipboardSync?: Promise<boolean>
+  private clipboardSync?: Promise<boolean | "unavailable">
   private lastClipboard?: string
   private reported = false
   private sdk?: GuacamoleSDK
@@ -146,8 +146,9 @@ export class GuacamoleSession {
     this.callbacks.onAudioChanged?.(false)
   }
 
-  async syncClipboard() {
-    await this.readClipboardOnce()
+  async syncClipboard(source: "manual" | "background" = "manual") {
+    const result = await this.readClipboardOnce()
+    if (result === "unavailable" && source === "manual") this.callbacks.onClipboard?.("local-to-remote", false)
   }
 
   private canSyncClipboard() {
@@ -166,13 +167,18 @@ export class GuacamoleSession {
     return pending
   }
 
-  private async readLocalClipboard() {
+  private async readLocalClipboard(): Promise<boolean | "unavailable"> {
     const generation = this.generation
     const clipboardRevision = this.clipboardRevision
     const isCurrent = () => generation === this.generation && clipboardRevision === this.clipboardRevision && this.canSyncClipboard()
     const read = this.dependencies.readClipboard ?? (() => navigator.clipboard?.readText() ?? Promise.reject(new Error("Clipboard API is unavailable")))
+    let text: string
     try {
-      const text = await read()
+      text = await read()
+    } catch {
+      return isCurrent() ? "unavailable" : false
+    }
+    try {
       if (!isCurrent()) return false
       if (text === this.lastClipboard) return true
       if (!this.sendClipboard(text)) throw new Error("Clipboard stream is unavailable")
@@ -188,8 +194,9 @@ export class GuacamoleSession {
   private async pasteClipboard(paste: () => void) {
     const generation = this.generation
     const synced = await this.readClipboardOnce()
-    if (!synced || generation !== this.generation || !this.connected || !this.callbacks.isActive()) return
-    paste()
+    if (generation !== this.generation || !this.connected || !this.callbacks.isActive()) return
+    if (synced === "unavailable") this.callbacks.onClipboard?.("local-to-remote", false)
+    if (synced === true) paste()
   }
 
   sendKeys(keys: readonly number[]) {

@@ -500,9 +500,41 @@ test("VNC and RDP tabs keep their sessions when switching or closing a tab", asy
     await page.getByRole("button", { name: `Close ${rdp.name}`, exact: true }).click()
     await expect.poll(tunnels.closed).toBe(1)
     await expectConnected(page, vnc.name)
+    await page.getByRole("button", { name: "Fullscreen", exact: true }).click()
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.tagName)).toBe("MAIN")
     await page.getByRole("button", { name: "Disconnect", exact: true }).click()
     await expect.poll(tunnels.closed).toBe(2)
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true)
     await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeVisible()
+  } finally {
+    for (const id of ids) await request.delete(`/api/assets/${id}`, { headers })
+  }
+})
+
+test("reloading or closing an older window keeps the latest workspace available", async ({ page, context, request }) => {
+  const headers = await apiSession(request)
+  const first = fixtureAsset("ssh")
+  const second = fixtureAsset("ssh")
+  const ids: string[] = []
+  try {
+    ids.push(await createAsset(request, headers, first))
+    ids.push(await createAsset(request, headers, second))
+    await signIn(page)
+    await assetButton(page, first.name).dblclick()
+    await expectConnected(page, first.name)
+    const other = await context.newPage()
+    await signIn(other)
+    await expectConnected(other, first.name)
+    await assetButton(other, second.name).dblclick()
+    await expectConnected(other, second.name)
+    await page.reload()
+    await expectConnected(page, first.name)
+    await expect(page.getByRole("tab")).toHaveCount(1)
+    await page.close()
+    const fresh = await context.newPage()
+    await signIn(fresh)
+    await expectConnected(fresh, second.name)
+    await expect(fresh.getByRole("tab")).toHaveCount(2)
   } finally {
     for (const id of ids) await request.delete(`/api/assets/${id}`, { headers })
   }

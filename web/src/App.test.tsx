@@ -35,6 +35,7 @@ describe("workspace", () => {
   let host: HTMLDivElement
 
   beforeEach(async () => {
+    sessionStorage.clear()
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} })
     vi.stubGlobal("FormData", document.defaultView!.FormData)

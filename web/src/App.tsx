@@ -150,10 +150,16 @@ export default function App() {
   }, [openWorkspace])
 
   useEffect(() => {
-    const onFullscreenChange = () => setFullscreen(document.fullscreenElement === sessionLayoutRef.current)
+    const onFullscreenChange = () => setFullscreen(Boolean(document.fullscreenElement && document.fullscreenElement === sessionLayoutRef.current))
     document.addEventListener("fullscreenchange", onFullscreenChange)
     return () => document.removeEventListener("fullscreenchange", onFullscreenChange)
   }, [])
+
+  useEffect(() => {
+    const workspace = sessionLayoutRef.current
+    if (!workspace || !fullscreen || session.sessions.length || document.fullscreenElement !== workspace) return
+    void document.exitFullscreen().catch(() => setFullscreen(document.fullscreenElement === workspace))
+  }, [fullscreen, session.sessions.length])
 
   useEffect(() => {
     const media = window.matchMedia(narrowScreen)
@@ -347,7 +353,7 @@ export default function App() {
         />
 
         <main ref={sessionLayoutRef} inert={drawerOpen} className="@container col-start-2 flex min-w-0 flex-col bg-[var(--canvas)]">
-          {openAssets.length > 0 && <div className="flex h-11 shrink-0 border-b border-[var(--border)] bg-[var(--surface)]">
+          {(openAssets.length > 0 || fullscreen) && <div className="flex h-11 shrink-0 border-b border-[var(--border)] bg-[var(--surface)]">
             <SessionTabs
               assets={openAssets}
               activeSession={session.activeSession}

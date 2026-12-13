@@ -162,9 +162,13 @@ The full configuration, official `guacd` fallback, reverse-proxy requirements, a
 ## Using the workspace
 
 1. Add an SSH, RDP, or VNC asset from the bottom of the sidebar.
-2. Single-click to select an asset or double-click to connect.
+2. On desktop, click an asset to preview it, then press Enter or click Connect. Double-click to connect directly. On narrow screens, tap once to connect and close the drawer.
 3. Open the editor to update, test, or delete a connection.
-4. Switch live sessions through the tab bar; session controls remain on its right.
+4. Switch sessions in the tab bar. Closing the last tab exits fullscreen.
+
+Reloading a window restores its own eligible tabs, starting with the active one. A fresh window uses the last workspace where you opened, selected, or closed a tab.
+
+If the browser blocks automatic clipboard reads, open Clipboard and paste text into the editor to send it to the remote session.
 
 When an active remote session is connected, page-level keyboard input is routed to that session. Mouse interaction with the surrounding UI remains available. Browser- or operating-system-reserved shortcuts may not be capturable by a web application.
 

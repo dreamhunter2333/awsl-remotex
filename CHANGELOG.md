@@ -2,6 +2,13 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.40 - 2026-12-13
+
+- Preview connection details before connecting on desktop. Tap once to connect and close the asset drawer on narrow screens.
+- Keep the active tab and form actions visible in tight spaces. Restore the active session first without reordering tabs.
+- Exit fullscreen when the last tab closes. Reload each window with its own tabs without overwriting the latest workspace when an older window closes.
+- Avoid background clipboard alerts when the browser blocks reads. Manual clipboard actions still show feedback.
+
 ## v0.2.39 - 2026-12-12
 
 - Resume sign-in with the last successful OIDC provider when a session expires or the app reopens. Signing out clears the preference.

@@ -29,6 +29,11 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
   const queueRef = useRef(Promise.resolve())
   const restoredRef = useRef(false)
 
+  const persist = useCallback((publish = false) => {
+    if (!restoredRef.current) return
+    saveSessions({ ids: sessionsRef.current, active: activeRef.current, activity: activityRef.current }, publish)
+  }, [])
+
   const updateSessions = useCallback((next: string[]) => {
     sessionsRef.current = next
     setSessions(next)
@@ -48,7 +53,8 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
     if (id) markActivity(id)
     activeRef.current = id
     setActiveSessionState(id)
-  }, [markActivity])
+    persist(true)
+  }, [markActivity, persist])
 
   const updateConnecting = useCallback(() => {
     setConnectingIDs(new Set(attemptsRef.current.keys()))
@@ -134,7 +140,7 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
     })
   }, [connectionFailed, setConnected, timeoutMessage, updateConnecting, updateConnections])
 
-  const close = useCallback((id: string) => {
+  const close = useCallback((id: string, publish = true) => {
     cancelConnection(id)
     void handlesRef.current.get(id)?.disconnect()
     handlesRef.current.delete(id)
@@ -149,9 +155,10 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
     updateConnections((current) => omitKey(current, id))
     setConnectionErrors((errors) => omitKey(errors, id))
     delete activityRef.current[id]
+    if (index !== -1) persist(publish)
     setAudioEnabled(id, false)
     setConnected(id, false)
-  }, [cancelConnection, setAudioEnabled, setConnected, updateSessions, updateConnections])
+  }, [cancelConnection, persist, setAudioEnabled, setConnected, updateSessions, updateConnections])
 
   const reconnect = useCallback((asset: Asset) => {
     markActivity(asset.id)
@@ -258,27 +265,23 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
 
   useEffect(() => {
     if (!ready) return
-    const persist = () => {
-      if (restoredRef.current) saveSessions({ ids: sessionsRef.current, active: activeRef.current, activity: activityRef.current })
-    }
-    persist()
-    window.addEventListener("pagehide", persist)
-    return () => window.removeEventListener("pagehide", persist)
-  }, [activeSession, ready, sessions])
-
-  useEffect(() => {
-    if (!ready) return
+    const saveWindow = () => persist()
+    saveWindow()
+    window.addEventListener("pagehide", saveWindow)
     const timer = window.setInterval(() => {
       const now = Date.now()
-      saveSessions({ ids: sessionsRef.current, active: activeRef.current, activity: activityRef.current })
       for (const id of sessionsRef.current) {
         if (now - (activityRef.current[id] ?? now) < idleTimeoutMs) continue
         setIdleClosed(assets.find((asset) => asset.id === id)?.name ?? id)
-        close(id)
+        close(id, false)
       }
+      saveWindow()
     }, Math.max(1_000, Math.min(60_000, idleTimeoutMs)))
-    return () => window.clearInterval(timer)
-  }, [assets, close, idleTimeoutMs, ready])
+    return () => {
+      window.removeEventListener("pagehide", saveWindow)
+      window.clearInterval(timer)
+    }
+  }, [assets, close, idleTimeoutMs, persist, ready])
 
   return {
     sessions,

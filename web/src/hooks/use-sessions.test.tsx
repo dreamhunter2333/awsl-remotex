@@ -27,6 +27,7 @@ describe("session connection cancellation", () => {
   let session: ReturnType<typeof useSessions>
 
   beforeEach(async () => {
+    sessionStorage.clear()
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
     const storage = new Map<string, string>()
     vi.stubGlobal("localStorage", {
