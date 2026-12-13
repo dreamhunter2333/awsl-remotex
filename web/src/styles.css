@@ -2,6 +2,8 @@
 @import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 
+@custom-variant short (@media (max-height: 500px));
+
 @theme {
   --font-sans: "Manrope Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "JetBrains Mono Variable", monospace;

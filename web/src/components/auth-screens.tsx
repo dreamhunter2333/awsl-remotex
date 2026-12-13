@@ -59,23 +59,26 @@ export function LoginScreen({ onAuthenticated, password, providers, proxyJWT, ca
 
   return (
     <main className="app-shell flex min-h-dvh flex-col bg-[var(--background)] text-[var(--foreground)]">
-      <header className="flex h-12 shrink-0 items-center justify-end gap-2 px-4">
+      <header className="flex h-12 short:h-10 shrink-0 items-center justify-end gap-2 px-4">
         <PreferenceControls />
       </header>
-      <div className="grid flex-1 place-items-center px-6 pt-6 pb-14">
-        <section aria-labelledby="login-title" className="w-full min-w-0 max-w-[21rem]">
-          <div className="mb-7 flex items-center gap-3">
-            <img src="/icon.svg" alt="" width={40} height={40} className="rounded-[10px] ring-1 ring-[var(--border-strong)]" />
-            <h1 id="login-title" className="text-2xl leading-tight font-semibold tracking-[-0.03em] text-balance">{t("signInTitle")}</h1>
+      <div className="grid flex-1 place-items-center px-6 pt-6 pb-14 short:px-4 short:pt-0 short:pb-2">
+        <section aria-labelledby="login-title" className={cn(
+          "w-full min-w-0 max-w-[21rem]",
+          showPassword && providerOptions.length > 0 && "short:min-[32rem]:grid short:min-[32rem]:max-w-xl grid-cols-2 gap-x-6",
+        )}>
+          <div className="col-span-full mb-7 short:mb-2.5 flex items-center gap-3">
+            <img src="/icon.svg" alt="" width={40} height={40} className="short:size-8 rounded-[10px] ring-1 ring-[var(--border-strong)]" />
+            <h1 id="login-title" className="text-2xl short:text-lg leading-tight font-semibold tracking-[-0.03em] text-balance">{t("signInTitle")}</h1>
           </div>
           {showPassword && (
-            <form onSubmit={login} className="grid gap-3.5">
-              <div className="grid gap-1.5">
+            <form onSubmit={login} className="grid gap-3.5 short:gap-2">
+              <div className="grid gap-1.5 short:gap-0.5">
                 <label htmlFor="login-username" className="text-sm font-medium">{t("username")}</label>
                 <Input id="login-username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off"
                   spellCheck={false} enterKeyHint="next" required className="h-11 sm:h-11 sm:text-base border-[var(--border-strong)] text-base shadow-none" />
               </div>
-              <div className="grid gap-1.5">
+              <div className="grid gap-1.5 short:gap-0.5">
                 <label htmlFor="login-password" className="text-sm font-medium">{t("password")}</label>
                 <Input id="login-password" name="password" type="password" autoComplete="current-password"
                   enterKeyHint="go" required className="h-11 sm:h-11 sm:text-base border-[var(--border-strong)] text-base shadow-none" />
@@ -88,7 +91,7 @@ export function LoginScreen({ onAuthenticated, password, providers, proxyJWT, ca
           {providerOptions.length > 0 && (
             <div>
               {showPassword && (
-                <p id="provider-options-label" className="my-4 flex items-center gap-3 text-xs text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--border-strong)] after:h-px after:flex-1 after:bg-[var(--border-strong)]">
+                <p id="provider-options-label" className="my-4 short:my-2 flex items-center gap-3 text-xs text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--border-strong)] after:h-px after:flex-1 after:bg-[var(--border-strong)]">
                   {t("orSignInWith")}
                 </p>
               )}
@@ -119,7 +122,7 @@ export function LoginScreen({ onAuthenticated, password, providers, proxyJWT, ca
               {pending === "proxy" ? t("signingIn") : t("signIn")}
             </Button>
           )}
-          {(error || callbackError) && <p role="alert" className="mt-4 text-sm text-[var(--danger)]">{error || callbackError}</p>}
+          {(error || callbackError) && <p role="alert" className="col-span-full mt-4 text-sm text-[var(--danger)]">{error || callbackError}</p>}
         </section>
       </div>
     </main>

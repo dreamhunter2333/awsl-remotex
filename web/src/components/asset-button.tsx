@@ -8,8 +8,9 @@ import { cn } from "@/lib/utils"
 
 const protocolIcons = { ssh: SquareTerminal, rdp: Monitor, vnc: Server }
 
-export function AssetButton({ asset, active, selected, onClick, onDoubleClick, onEdit }: {
+export function AssetButton({ asset, drawer, active, selected, onClick, onDoubleClick, onEdit }: {
   asset: Asset
+  drawer: boolean
   active: boolean
   selected: boolean
   onClick: () => void
@@ -33,18 +34,24 @@ export function AssetButton({ asset, active, selected, onClick, onDoubleClick, o
         event.preventDefault()
         event.stopPropagation()
         if (!event.repeat) onDoubleClick()
-      }} aria-label={asset.name + " " + asset.host + ":" + asset.port} title={t("doubleClickConnect")} className="grid w-full grid-cols-[28px_minmax(0,1fr)_auto] sm:grid-cols-[28px_minmax(0,1fr)] items-center gap-2 rounded-lg p-2 pr-10 sm:p-1.5 sm:pr-8 text-left outline-none">
+      }} aria-label={asset.name + " " + asset.host + ":" + asset.port} title={t(drawer ? "connect" : "doubleClickConnect")} className={cn(
+        "grid w-full items-center gap-2 rounded-lg text-left outline-none",
+        drawer ? "grid-cols-[28px_minmax(0,1fr)_auto] p-2 pr-10" : "grid-cols-[28px_minmax(0,1fr)] p-1.5 pr-8",
+      )}>
         <span className={cn("grid size-7 place-items-center rounded-md", meta.color, meta.surface)}><Icon className="size-3.5" /></span>
         <span className="min-w-0">
           <span className="block text-xs font-medium text-[var(--foreground)]"><AssetName name={asset.name} /></span>
           <span title={asset.host + ":" + asset.port} className="block truncate font-mono text-[10px] text-[var(--subtle)]">{asset.host}:{asset.port}</span>
         </span>
-        <ArrowRight className="size-4 text-[var(--accent)] sm:hidden" />
+        {drawer && <ArrowRight className="size-4 text-[var(--accent)]" />}
       </button>
       <button
         type="button"
         onClick={onEdit}
-        className="absolute right-0 top-1/2 grid size-10 sm:right-1 sm:size-6 -translate-y-1/2 place-items-center rounded-md text-[var(--muted)] [@media(hover:hover)]:opacity-0 outline-none transition-opacity hover:bg-[var(--surface)] hover:text-[var(--foreground)] group-hover:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--accent)] group-focus-within:opacity-100"
+        className={cn(
+          "absolute top-1/2 grid -translate-y-1/2 place-items-center rounded-md text-[var(--muted)] [@media(hover:hover)]:opacity-0 outline-none transition-opacity hover:bg-[var(--surface)] hover:text-[var(--foreground)] group-hover:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--accent)] group-focus-within:opacity-100",
+          drawer ? "right-0 size-10" : "right-1 size-6",
+        )}
         aria-label={t("editAsset")}
         aria-description={asset.name}
         title={t("editAsset")}

@@ -20,7 +20,7 @@ import { usePreferences } from "@/lib/preferences"
 import { cn } from "@/lib/utils"
 import { useSessions } from "@/hooks/use-sessions"
 
-const narrowScreen = "(width < 640px)"
+const drawerQuery = "(width < 640px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)"
 const sidebarKey = "awsl-remotex.sidebar"
 
 export default function App() {
@@ -36,10 +36,10 @@ export default function App() {
   const [oidcCallbackFailed, setOIDCCallbackFailed] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingAsset, setEditingAsset] = useState<Asset>()
-  const [narrow, setNarrow] = useState(() => window.matchMedia(narrowScreen).matches)
+  const [drawerMode, setDrawerMode] = useState(() => window.matchMedia(drawerQuery).matches)
   const [desktopCollapsed, setDesktopCollapsed] = useState(() => readLocalStorage(sidebarKey) === "collapsed")
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const sidebarCollapsed = narrow ? !drawerOpen : desktopCollapsed
+  const sidebarCollapsed = drawerMode ? !drawerOpen : desktopCollapsed
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [clipboardOpen, setClipboardOpen] = useState(false)
@@ -162,12 +162,13 @@ export default function App() {
   }, [fullscreen, session.sessions.length])
 
   useEffect(() => {
-    const media = window.matchMedia(narrowScreen)
+    const media = window.matchMedia(drawerQuery)
     const resize = () => {
-      setNarrow(media.matches)
+      setDrawerMode(media.matches)
       setDrawerOpen(false)
     }
     media.addEventListener?.("change", resize)
+    resize()
     return () => media.removeEventListener?.("change", resize)
   }, [])
 
@@ -192,14 +193,14 @@ export default function App() {
   const activeConnecting = Boolean(activeAsset && session.connectingIDs.has(activeAsset.id))
   const activeConnection = activeAsset && session.connections[activeAsset.id]
   const sidebarAction = t(sidebarCollapsed ? "expandSidebar" : "collapseSidebar")
-  const toggleSidebar = () => narrow ? setDrawerOpen(!drawerOpen) : setDesktopCollapsed(!desktopCollapsed)
+  const toggleSidebar = () => drawerMode ? setDrawerOpen(!drawerOpen) : setDesktopCollapsed(!desktopCollapsed)
   const dismissDrawer = () => {
     setDrawerOpen(false)
     sidebarToggle.current?.focus()
   }
   const findAsset = () => {
     if (sidebarCollapsed) toggleSidebar()
-    if (!narrow) requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#asset-sidebar input")?.focus())
+    if (!drawerMode) requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#asset-sidebar input")?.focus())
   }
   const connect = (asset: Asset) => {
     setSelectedAsset(asset.id)
@@ -247,7 +248,7 @@ export default function App() {
       clearWorkspace()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("connectionFailed"))
-      if (narrow) setDrawerOpen(true)
+      if (drawerMode) setDrawerOpen(true)
       else setDesktopCollapsed(false)
     } finally {
       loggingOutRef.current = false
@@ -334,8 +335,8 @@ export default function App() {
       </header>
 
       <div className={cn(
-        "relative grid min-h-0 flex-1 grid-cols-[0_minmax(0,1fr)] transition-[grid-template-columns] duration-200",
-        !sidebarCollapsed && "sm:grid-cols-[min(32vw,260px)_minmax(0,1fr)]",
+        "relative grid min-h-0 flex-1 grid-rows-1 grid-cols-[0_minmax(0,1fr)] transition-[grid-template-columns] duration-200",
+        !drawerMode && !sidebarCollapsed && "grid-cols-[min(32vw,260px)_minmax(0,1fr)]",
       )}>
         {drawerOpen && <div aria-hidden="true" className="absolute inset-0 z-20 bg-[var(--backdrop)]" onClick={dismissDrawer} />}
         <AssetSidebar
@@ -343,7 +344,7 @@ export default function App() {
           activeAssetId={session.activeSession}
           selectedAsset={selectedAsset}
           collapsed={sidebarCollapsed}
-          drawer={drawerOpen}
+          drawer={drawerMode}
           onDismiss={dismissDrawer}
           error={error}
           onAdd={() => openDialog()}

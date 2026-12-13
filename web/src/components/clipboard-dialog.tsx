@@ -23,9 +23,9 @@ export function ClipboardDialog({ open, text, notification, onChange, onClose }:
   }, [open])
 
   return (
-    <dialog ref={dialogRef} onClose={onClose} aria-labelledby={titleID} className="m-auto w-[min(520px,calc(100%-2rem))] overflow-visible rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-[0_24px_80px_var(--shadow)] backdrop:bg-[var(--backdrop)]">
-      <div className="relative p-5">
-        <div className="mb-4 flex items-start gap-3">
+    <dialog ref={dialogRef} onClose={onClose} aria-labelledby={titleID} className="m-auto w-[min(520px,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-[0_24px_80px_var(--shadow)] backdrop:bg-[var(--backdrop)]">
+      <div className="relative p-5 short:p-3">
+        <div className="mb-4 short:mb-2 flex items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--accent-soft)] text-[var(--accent)]"><Clipboard className="size-4" /></span>
           <div className="min-w-0 flex-1">
             <h2 id={titleID} className="text-sm font-semibold">{t("clipboard")}</h2>
@@ -39,7 +39,7 @@ export function ClipboardDialog({ open, text, notification, onChange, onClose }:
           onChange={(event) => onChange(event.target.value)}
           placeholder={t("clipboardPlaceholder")}
           aria-label={t("clipboard")}
-          className="min-h-48 w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--input)] p-3 font-mono text-xs leading-5 text-[var(--foreground)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] placeholder:text-[var(--subtle)]"
+          className="block min-h-48 w-full resize-y short:min-h-20 short:h-[clamp(5rem,100dvh-10.5rem,12rem)] rounded-xl border border-[var(--border)] bg-[var(--input)] p-3 font-mono text-xs leading-5 text-[var(--foreground)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] placeholder:text-[var(--subtle)]"
         />
         <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[var(--subtle)]">
           <span role={notification?.succeeded === false ? "alert" : "status"} className={notification?.succeeded === false ? "text-[var(--danger)]" : ""}>

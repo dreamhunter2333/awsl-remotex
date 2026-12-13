@@ -29,8 +29,8 @@ export function AssetSidebar({
   const [query, setQuery] = useState("")
   const sidebar = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (drawer) sidebar.current?.focus()
-  }, [drawer])
+    if (drawer && !collapsed) sidebar.current?.focus()
+  }, [drawer, collapsed])
   const groups = useMemo(() => {
     const normalized = query.trim().toLowerCase()
     const visibleAssets = normalized
@@ -49,11 +49,13 @@ export function AssetSidebar({
     <aside id="asset-sidebar" ref={sidebar} tabIndex={-1} inert={collapsed} onKeyDown={(event) => {
       if (drawer && event.key === "Escape") onDismiss()
     }} data-local-keyboard className={cn(
-      "absolute inset-y-0 left-0 outline-none z-30 flex w-[min(350px,91vw)] min-w-0 flex-col overflow-hidden bg-[var(--panel)] shadow-xl transition-transform duration-200 sm:static sm:w-auto sm:shadow-none",
-      collapsed ? "-translate-x-full border-r-0 sm:translate-x-0" : "translate-x-0 border-r border-[var(--border)]",
+      "outline-none z-30 flex min-w-0 flex-col overflow-hidden bg-[var(--panel)] transition-transform duration-200",
+      drawer && "absolute inset-y-0 left-0 w-[min(350px,91vw)] shadow-xl",
+      drawer && collapsed && "-translate-x-full",
+      !collapsed && "border-r border-[var(--border)]",
     )}>
-      <div className="flex h-13 sm:h-11 shrink-0 items-center border-b border-[var(--border)] px-2.5">
-        <label className="flex h-10 sm:h-7.5 min-w-0 flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--input)] px-2 transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]">
+      <div className={cn("flex shrink-0 items-center border-b border-[var(--border)] px-2.5", drawer ? "h-13" : "h-11")}>
+        <label className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--input)] px-2 transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]", drawer ? "h-10" : "h-7.5")}>
           <Search className="size-3.5 shrink-0 text-[var(--subtle)]" />
           <input
             data-local-keyboard
@@ -62,12 +64,12 @@ export function AssetSidebar({
               setQuery(event.target.value)
               onSelect(undefined)
             }}
-            className="min-w-0 flex-1 bg-transparent text-base sm:text-[11px] text-[var(--foreground)] outline-none placeholder:text-[var(--subtle)]"
+            className={cn("min-w-0 flex-1 bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--subtle)]", drawer ? "text-base" : "text-[11px]")}
             placeholder={t("filterConnections")}
             aria-label={t("filterConnections")}
           />
         </label>
-        {drawer && <Button size="icon" variant="ghost" onClick={onDismiss} aria-label={t("collapseSidebar")}><X className="size-4" /></Button>}
+        {drawer && <Button size="icon" variant="ghost" className="sm:size-10" onClick={onDismiss} aria-label={t("collapseSidebar")}><X className="size-4" /></Button>}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -88,6 +90,7 @@ export function AssetSidebar({
               {groupAssets.map((asset) => (
                 <AssetButton
                   key={asset.id}
+                  drawer={drawer}
                   asset={asset}
                   active={activeAssetId === asset.id}
                   selected={selectedAsset === asset.id}
@@ -102,7 +105,7 @@ export function AssetSidebar({
       </div>
 
       <div className="flex justify-start border-t border-[var(--border)] p-2">
-        <Button variant="ghost" size="sm" onClick={onAdd} className="w-full justify-start sm:h-7 sm:text-[11px]"><Plus className="size-3.5" />{t("addAsset")}</Button>
+        <Button variant="ghost" size="sm" onClick={onAdd} className={cn("w-full justify-start", drawer ? "sm:h-10" : "sm:h-7 sm:text-[11px]")}><Plus className="size-3.5" />{t("addAsset")}</Button>
       </div>
     </aside>
   )
