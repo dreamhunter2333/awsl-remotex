@@ -312,10 +312,10 @@ export default function App() {
         </Button>
         <div className="min-w-0 flex-1">
           {target && (
-            <div className="hidden items-center gap-2 px-3 text-[13px] sm:flex">
+            <div className="hidden items-center gap-2 px-3 text-xs sm:flex">
               <span className="truncate font-semibold" title={target.name}>{target.name}</span>
-              <span className="hidden truncate font-mono text-xs text-[var(--muted)] lg:block">{target.host}:{target.port}</span>
-              <span className="shrink-0 text-xs text-[var(--muted)]">{t(activeConnected ? "connected" : activeConnecting ? "connecting" : "disconnected")}</span>
+              <span className="hidden truncate font-mono text-[11px] text-[var(--muted)] lg:block">{target.host}:{target.port}</span>
+              <span className="shrink-0 text-[11px] text-[var(--muted)]">{t(activeConnected ? "connected" : activeConnecting ? "connecting" : "disconnected")}</span>
             </div>
           )}
         </div>
@@ -324,7 +324,7 @@ export default function App() {
           target="_blank"
           aria-label={`Awsl RemoteX ${__APP_VERSION__} · GitHub`}
           title="GitHub"
-          className="inline-flex size-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 font-mono text-xs font-medium tabular-nums text-[var(--muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:h-7 sm:w-auto"
+          className="inline-flex size-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 font-mono text-[10px] font-medium tabular-nums text-[var(--muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:h-7 sm:w-auto"
         >
           <GitHubMark className="size-3.5 shrink-0" />
           <span className="hidden sm:inline">{__APP_VERSION__}</span>
@@ -335,7 +335,7 @@ export default function App() {
 
       <div className={cn(
         "relative grid min-h-0 flex-1 grid-cols-[0_minmax(0,1fr)] transition-[grid-template-columns] duration-200",
-        !sidebarCollapsed && "sm:grid-cols-[min(32vw,296px)_minmax(0,1fr)]",
+        !sidebarCollapsed && "sm:grid-cols-[min(32vw,260px)_minmax(0,1fr)]",
       )}>
         {drawerOpen && <div aria-hidden="true" className="absolute inset-0 z-20 bg-[var(--backdrop)]" onClick={dismissDrawer} />}
         <AssetSidebar
@@ -353,7 +353,7 @@ export default function App() {
         />
 
         <main ref={sessionLayoutRef} inert={drawerOpen} className="@container col-start-2 flex min-w-0 flex-col bg-[var(--canvas)]">
-          {(openAssets.length > 0 || fullscreen) && <div className="flex h-11 shrink-0 border-b border-[var(--border)] bg-[var(--surface)]">
+          {(openAssets.length > 0 || fullscreen) && <div className="flex h-11 shrink-0 sm:h-9 border-b border-[var(--border)] bg-[var(--surface)]">
             <SessionTabs
               assets={openAssets}
               activeSession={session.activeSession}

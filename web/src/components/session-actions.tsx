@@ -149,7 +149,7 @@ export function SessionActions({ active, connected, connecting, fullscreen, audi
         if (shortcutMenuRef.current?.open) closeMenu(actionMenuRef)
         else stopCapture()
       }}>
-        <summary className="grid size-10 sm:size-8 cursor-pointer list-none place-items-center rounded-md text-[var(--muted)] outline-none hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-[var(--muted)] [&::-webkit-details-marker]:hidden" aria-disabled={!connected} aria-label={t("shortcuts")} title={t("shortcuts")}><Command className="size-3.5" /></summary>
+        <summary className="grid size-10 sm:size-7 cursor-pointer list-none place-items-center rounded-md text-[var(--muted)] outline-none hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-[var(--muted)] [&::-webkit-details-marker]:hidden" aria-disabled={!connected} aria-label={t("shortcuts")} title={t("shortcuts")}><Command className="size-3.5" /></summary>
         <div className="absolute right-1 top-[calc(100%+4px)] z-50 max-h-[min(70dvh,420px)] w-56 overflow-y-auto rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] p-1 shadow-lg">
           <span className="block px-2 py-1 text-xs font-medium text-[var(--subtle)]">{t("shortcuts")}</span>
           <div className="grid grid-cols-2 gap-1">
@@ -191,7 +191,7 @@ export function SessionActions({ active, connected, connecting, fullscreen, audi
       <details ref={actionMenuRef} className="order-6 @[520px]:hidden" onToggle={() => {
         if (actionMenuRef.current?.open) closeMenu(shortcutMenuRef)
       }}>
-        <summary className="grid size-10 sm:size-8 cursor-pointer list-none place-items-center rounded-md text-[var(--muted)] outline-none hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] [&::-webkit-details-marker]:hidden" aria-label={t("sessionActions")} title={t("sessionActions")}><Settings2 className="size-4" /></summary>
+        <summary className="grid size-10 sm:size-7 cursor-pointer list-none place-items-center rounded-md text-[var(--muted)] outline-none hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] [&::-webkit-details-marker]:hidden" aria-label={t("sessionActions")} title={t("sessionActions")}><Settings2 className="size-4" /></summary>
         <div className="absolute right-1 top-[calc(100%+4px)] z-50 min-w-32 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] p-1 shadow-lg">
           <button type="button" disabled={!connected} onClick={() => runAction(onClipboard)} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs text-[var(--foreground)] hover:bg-[var(--surface-hover)] disabled:opacity-40"><Clipboard className="size-3.5" />{t("clipboard")}</button>
           <button type="button" disabled={!active || connecting} onClick={() => runAction(onReconnect)} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs text-[var(--foreground)] hover:bg-[var(--surface-hover)] disabled:opacity-40"><RefreshCw className="size-3.5" />{t("reconnect")}</button>

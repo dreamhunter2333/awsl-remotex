@@ -46,7 +46,7 @@ export function SessionTabs({ assets, activeSession, connectedIDs, connectingIDs
         const status = connectedIDs.has(id) ? "connected" : connectingIDs.has(id) ? "connecting" : "disconnected"
         return (
           <div key={id} className={cn(
-            "group grid h-full w-[clamp(9rem,33.333%,13rem)] max-w-full only:w-52 shrink-0 grid-cols-[minmax(0,1fr)_36px] items-center border-r border-b-2 border-[var(--border)] text-[13px] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)]",
+            "group grid h-full min-w-[min(132px,100%)] max-w-[min(190px,100%)] grid-cols-[minmax(0,1fr)_36px] sm:grid-cols-[minmax(0,1fr)_24px] items-center border-r border-b-2 border-[var(--border)] text-[11px] font-medium text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)]",
             isActive ? "border-b-[var(--accent)] bg-[var(--background)] text-[var(--foreground)]" : "border-b-transparent",
           )}>
             <button
@@ -74,12 +74,12 @@ export function SessionTabs({ assets, activeSession, connectedIDs, connectingIDs
               onClick={() => onActivate(id)}
               className="grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 px-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
             >
-              {status === "connecting" ? <LoaderCircle className="size-3.5 animate-spin" />
-                : status === "disconnected" ? <CircleAlert className="size-3.5 text-[var(--danger)]" />
-                : <span className={cn("font-mono text-xs", meta.color)}>{meta.label}</span>}
+              {status === "connecting" ? <LoaderCircle className="size-3 animate-spin" />
+                : status === "disconnected" ? <CircleAlert className="size-3 text-[var(--danger)]" />
+                : <span className={cn("font-mono text-[9px]", meta.color)}>{meta.label}</span>}
               <AssetName name={asset.name} />
             </button>
-            <button type="button" aria-label={t("closeSession", { name: asset.name })} onClick={() => onClose(id)} className="grid size-9 place-items-center rounded-md text-[var(--subtle)] outline-none hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"><X className="size-3.5" /></button>
+            <button type="button" aria-label={t("closeSession", { name: asset.name })} onClick={() => onClose(id)} className="grid size-9 sm:size-5 place-items-center rounded-md text-[var(--subtle)] outline-none hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"><X className="size-3" /></button>
           </div>
         )
       })}

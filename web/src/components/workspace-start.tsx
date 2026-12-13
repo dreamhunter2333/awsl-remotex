@@ -17,7 +17,7 @@ export function WorkspaceStart({ asset, hasAssets, onAdd, onFind, onConnect }: {
     <div data-local-keyboard className="flex h-full overflow-auto p-6">
       {asset ? (
         <section className="m-auto w-full min-w-0 max-w-md">
-          <div className="flex items-center gap-3 text-sm text-[var(--muted)]">
+          <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
             <span className={protocolMeta[asset.protocol].color}>{protocolMeta[asset.protocol].label}</span>
             <span className="truncate">{displayGroup(asset.group, t("defaultGroup"))}</span>
           </div>

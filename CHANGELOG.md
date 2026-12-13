@@ -2,6 +2,10 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.41 - 2026-12-13
+
+- Restore compact desktop tabs, protocol labels, toolbar buttons and a narrower sidebar to leave more room for remote sessions. Keep automatic scrolling to the active tab and larger touch controls on narrow screens.
+
 ## v0.2.40 - 2026-12-13
 
 - Preview connection details before connecting on desktop. Tap once to connect and close the asset drawer on narrow screens.

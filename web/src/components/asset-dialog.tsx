@@ -141,7 +141,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
             <legend className="mb-1.5 text-xs text-[var(--muted)]">{t("protocol")}</legend>
             <div className="grid grid-cols-3 gap-1.5">
               {(["ssh", "rdp", "vnc"] as Protocol[]).map((item) => (
-                <button key={item} type="button" aria-pressed={protocol === item} onClick={() => changeProtocol(item)} className={cn("min-h-10 rounded-md sm:min-h-8 border text-xs font-semibold uppercase transition", protocol === item ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-hover)]")}>{item}</button>
+                <button key={item} type="button" aria-pressed={protocol === item} onClick={() => changeProtocol(item)} className={cn("min-h-10 rounded-md sm:min-h-8 border text-[11px] font-semibold uppercase transition", protocol === item ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-hover)]")}>{item}</button>
               ))}
             </div>
           </fieldset>
@@ -158,7 +158,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
                   if (item === credentialType) return
                   clearTest()
                   setCredentialType(item)
-                }} className={cn("min-h-10 rounded-md sm:min-h-8 border px-2 text-xs font-medium transition", credentialType === item ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-hover)]")}>
+                }} className={cn("min-h-10 rounded-md sm:min-h-8 border px-2 text-[11px] font-medium transition", credentialType === item ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-hover)]")}>
                   {item === "prompt" ? t("noSavedCredential") : item === "password" ? t("passwordCredential") : t("privateKeyCredential")}
                 </button>
               ))}
