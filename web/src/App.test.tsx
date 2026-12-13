@@ -83,6 +83,19 @@ describe("workspace", () => {
     expect(assetButtons()).toHaveLength(2)
   })
 
+  it("rechecks the viewport when subscribing after a resize during startup", async () => {
+    await act(async () => root.unmount())
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValueOnce({ matches: false }).mockReturnValue({ matches: true }))
+    root = createRoot(host)
+    await act(async () => root.render(<App />))
+    const toggle = host.querySelector<HTMLButtonElement>('header button[aria-controls="asset-sidebar"]')!
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    await act(async () => toggle.click())
+    await act(async () => host.querySelector<HTMLButtonElement>("aside section button")!.click())
+    expect(api.connectAsset).toHaveBeenCalledTimes(1)
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+  })
+
   it("expands the sidebar to find an asset and connects only after confirmation", async () => {
     const toggle = host.querySelector<HTMLButtonElement>('header button[aria-controls="asset-sidebar"]')!
     await act(async () => toggle.click())

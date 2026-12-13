@@ -2,6 +2,11 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.42 - 2026-12-13
+
+- Fix one-tap connections when the viewport changes during startup. Short landscape touch screens now use the asset drawer without changing the desktop sidebar preference.
+- Keep the Connect button and clipboard feedback visible in short windows. Give asset fields more space and show password and single sign-on options side by side when space allows.
+
 ## v0.2.41 - 2026-12-13
 
 - Restore compact desktop tabs, protocol labels, toolbar buttons and a narrower sidebar to leave more room for remote sessions. Keep automatic scrolling to the active tab and larger touch controls on narrow screens.

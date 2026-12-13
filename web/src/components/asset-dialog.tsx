@@ -126,14 +126,14 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
     <dialog ref={setDialog} data-local-clipboard onCancel={(event) => {
       if (submitting || deleting) event.preventDefault()
       else onClose()
-    }} aria-labelledby={titleID} className="m-auto w-[min(460px,calc(100%-2rem))] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-[0_24px_80px_var(--shadow)] backdrop:bg-[var(--backdrop)]">
-      <form ref={formRef} onSubmit={handleSubmit} onChange={clearTest} className="flex max-h-[calc(100dvh-3rem)] flex-col">
-        <div className="flex items-center justify-between gap-4 px-5 pt-4 pb-3">
+    }} aria-labelledby={titleID} className="m-auto w-[min(460px,calc(100%-2rem))] short:w-[min(560px,calc(100%-1.5rem))] short:max-w-[calc(100%-1.5rem)] short:max-h-[calc(100dvh-1rem)] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-[0_24px_80px_var(--shadow)] backdrop:bg-[var(--backdrop)]">
+      <form ref={formRef} onSubmit={handleSubmit} onChange={clearTest} className="flex max-h-[calc(100dvh-3rem)] short:max-h-[calc(100dvh-1.25rem)] flex-col">
+        <div className="flex items-center justify-between gap-4 px-5 pt-4 pb-3 short:px-3 short:py-1">
           <h2 id={titleID} className="text-base font-semibold">{asset ? t("editAsset") : t("addRemoteAsset")}</h2>
           <Button type="button" variant="ghost" size="icon" disabled={submitting || deleting} onClick={onClose} aria-label={t("close")}><X className="size-4" /></Button>
         </div>
-        <div inert={submitting || deleting} className="relative min-h-0 min-w-0 space-y-3.5 overflow-y-auto px-5 py-1.5">
-          <div className="grid gap-3 sm:grid-cols-2">
+        <div inert={submitting || deleting} className="relative min-h-0 min-w-0 space-y-3.5 overflow-y-auto px-5 py-1.5 short:space-y-2 short:px-3">
+          <div className="grid gap-3 min-[30rem]:grid-cols-2">
             <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("name")}</span><Input name="name" required defaultValue={asset?.name} placeholder="prod-web-01" /></label>
             <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("group")}</span><Input name="group" defaultValue={asset && displayGroup(asset.group, "")} placeholder={t("groupPlaceholder")} /></label>
           </div>
@@ -196,7 +196,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
                   <span className="relative h-5 w-9 shrink-0 rounded-full bg-[var(--border-strong)] transition-colors peer-checked:bg-[var(--accent)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)] peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
                 </label>
                 {customVNCSettings && (
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 min-[30rem]:grid-cols-2">
                     <label className="space-y-1.5">
                       <span className="text-xs text-[var(--muted)]">{t("vncEncoding")}</span>
                       <Select name="vncEncodings" defaultValue={asset?.settings?.vnc?.encodings ?? "default"}>
@@ -255,12 +255,12 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
         </div>
         {error && <p role="alert" className="mt-2 max-h-[20dvh] overflow-auto px-5 text-xs text-[var(--danger)]">{error}</p>}
         <p role="status" className={cn("max-h-[20dvh] overflow-auto px-5 text-xs not-empty:mt-2", testResult?.loginUnverified ? "text-[var(--muted)]" : testResult?.reachable ? "text-[var(--green)]" : "text-[var(--danger)]")}>{testMessage}</p>
-        <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--border)] px-4 py-3">
+        <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--border)] px-4 py-3 short:mt-1 short:px-3 short:py-1.5 sm:[&_button]:px-2 max-[23rem]:px-2 max-[23rem]:[&_svg]:hidden">
           <Button type="button" variant="outline" size="sm" disabled={testing || submitting || deleting} onClick={testConnection}><Activity className="size-3.5" />{testing ? t("testingConnection") : t("testConnection")}</Button>
           {asset && (
             <Button type="button" variant="danger" size="sm" disabled={deleting || submitting} onClick={handleDelete}><Trash2 className="size-3.5" />{deleting ? t("deleting") : t("deleteAsset")}</Button>
           )}
-          <div className="ml-auto flex w-full justify-end gap-2 sm:w-auto">
+          <div className="ml-auto flex justify-end gap-2">
             <Button type="button" variant="outline" size="sm" disabled={submitting || deleting} onClick={onClose}>{t("cancel")}</Button>
             <Button type="submit" size="sm" disabled={submitting || deleting}><FolderPlus className="size-3.5" />{submitting ? (asset ? t("saving") : t("adding")) : (asset ? t("saveChanges") : t("addAsset"))}</Button>
           </div>

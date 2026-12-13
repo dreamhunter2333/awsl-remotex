@@ -46,7 +46,7 @@ it("labels the dialog and displays deletion failures without closing it", async 
 
 it("opens an asset with Enter without repeating a held key", async () => {
   const onConnect = vi.fn()
-  await act(async () => root.render(<AssetButton asset={asset} active={false} selected={false} onClick={vi.fn()} onDoubleClick={onConnect} onEdit={vi.fn()} />))
+  await act(async () => root.render(<AssetButton asset={asset} drawer={false} active={false} selected={false} onClick={vi.fn()} onDoubleClick={onConnect} onEdit={vi.fn()} />))
   const button = host.querySelector("button")!
   await act(async () => {
     button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))

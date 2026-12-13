@@ -564,6 +564,38 @@ test("a narrow workspace dismisses the drawer and reveals the active tab", async
   }
 })
 
+test.describe("short touch screens", () => {
+  test.use({ hasTouch: true })
+
+  test("landscape connection keeps desktop preferences and clipboard feedback in view", async ({ page, request }) => {
+    const headers = await apiSession(request)
+    const asset = fixtureAsset("ssh")
+    const id = await createAsset(request, headers, asset)
+    try {
+      await page.setViewportSize({ width: 844, height: 390 })
+      await signIn(page)
+      const toggle = page.locator('header button[aria-controls="asset-sidebar"]')
+      await toggle.tap()
+      await assetButton(page, asset.name).tap()
+      await expectConnected(page, asset.name)
+      await expect(toggle).toHaveAttribute("aria-expanded", "false")
+
+      await page.setViewportSize({ width: 568, height: 320 })
+      await clipboardButton(page).tap()
+      const dialog = page.getByRole("dialog", { name: "Clipboard" })
+      await dialog.getByRole("textbox").fill("landscape")
+      await expect(dialog.getByRole("status")).toHaveText("Clipboard synced to remote")
+      await expect(dialog.getByRole("status")).toBeInViewport({ ratio: 1 })
+      await dialog.getByRole("button", { name: "Close" }).tap()
+
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await expect(toggle).toHaveAttribute("aria-expanded", "true")
+    } finally {
+      await request.delete(`/api/assets/${id}`, { headers })
+    }
+  })
+})
+
 test("RDP accepts a self-signed certificate by default and persists strict verification", async ({ page, request }) => {
   const headers = await apiSession(request)
   const asset = fixtureAsset("rdp")
