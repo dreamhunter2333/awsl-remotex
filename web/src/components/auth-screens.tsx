@@ -8,7 +8,7 @@ import { api, startOIDC, type OIDCProvider } from "@/lib/api"
 import { usePreferences } from "@/lib/preferences"
 import { cn } from "@/lib/utils"
 
-const loginButtonClass = "h-11 text-sm font-semibold shadow-none [[data-theme=light]_&]:bg-[var(--accent-hover)] [[data-theme=light]_&]:hover:bg-[color-mix(in_srgb,var(--accent-hover)_88%,black)]"
+const loginButtonClass = "h-11 sm:h-11 text-sm font-semibold shadow-none"
 
 export function LoadingScreen({ message, error, onRetry }: { message: string; error: boolean; onRetry?: () => void }) {
   const { t } = usePreferences()
@@ -64,21 +64,21 @@ export function LoginScreen({ onAuthenticated, password, providers, proxyJWT, ca
       </header>
       <div className="grid flex-1 place-items-center px-6 pt-6 pb-14">
         <section aria-labelledby="login-title" className="w-full min-w-0 max-w-[21rem]">
-          <div className="mb-7 flex flex-col items-center gap-3 text-center">
+          <div className="mb-7 flex items-center gap-3">
             <img src="/icon.svg" alt="" width={40} height={40} className="rounded-[10px] ring-1 ring-[var(--border-strong)]" />
-            <h1 id="login-title" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] text-balance">{t("signInTitle")}</h1>
+            <h1 id="login-title" className="text-2xl leading-tight font-semibold tracking-[-0.03em] text-balance">{t("signInTitle")}</h1>
           </div>
           {showPassword && (
             <form onSubmit={login} className="grid gap-3.5">
               <div className="grid gap-1.5">
                 <label htmlFor="login-username" className="text-sm font-medium">{t("username")}</label>
                 <Input id="login-username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off"
-                  spellCheck={false} enterKeyHint="next" required className="h-11 border-[var(--border-strong)] text-base shadow-none" />
+                  spellCheck={false} enterKeyHint="next" required className="h-11 sm:h-11 sm:text-base border-[var(--border-strong)] text-base shadow-none" />
               </div>
               <div className="grid gap-1.5">
                 <label htmlFor="login-password" className="text-sm font-medium">{t("password")}</label>
                 <Input id="login-password" name="password" type="password" autoComplete="current-password"
-                  enterKeyHint="go" required className="h-11 border-[var(--border-strong)] text-base shadow-none" />
+                  enterKeyHint="go" required className="h-11 sm:h-11 sm:text-base border-[var(--border-strong)] text-base shadow-none" />
               </div>
               <Button type="submit" className={cn(loginButtonClass, "mt-1")} disabled={pending !== undefined}>
                 {pending === "password" ? t("signingIn") : t("signIn")}
@@ -100,7 +100,7 @@ export function LoginScreen({ onAuthenticated, password, providers, proxyJWT, ca
                     <li key={id} className="min-w-0">
                       <Button type="button" variant="outline"
                         aria-busy={signingIn || undefined}
-                        className="h-auto min-h-11 w-full bg-[var(--panel)] px-3 py-2 text-center text-sm whitespace-normal shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0"
+                        className="h-auto min-h-11 sm:h-auto w-full bg-[var(--panel)] px-3 py-2 text-center text-sm whitespace-normal shadow-none motion-reduce:transition-none motion-reduce:active:translate-y-0"
                         disabled={pending !== undefined} onClick={() => void authenticate(method, () => startOIDC(id))}>
                         {signingIn
                           ? <LoaderCircle aria-hidden="true" className="size-4 shrink-0 text-[var(--accent)] motion-safe:animate-spin" />

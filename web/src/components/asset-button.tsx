@@ -1,5 +1,6 @@
-import { Monitor, Pencil, Server, SquareTerminal } from "lucide-react"
+import { ArrowRight, Monitor, Pencil, Server, SquareTerminal } from "lucide-react"
 
+import { AssetName } from "@/components/asset-name"
 import type { Asset } from "@/lib/api"
 import { protocolMeta } from "@/lib/assets"
 import { usePreferences } from "@/lib/preferences"
@@ -32,18 +33,20 @@ export function AssetButton({ asset, active, selected, onClick, onDoubleClick, o
         event.preventDefault()
         event.stopPropagation()
         if (!event.repeat) onDoubleClick()
-      }} title={t("doubleClickConnect")} className="grid w-full grid-cols-[32px_minmax(0,1fr)] items-center gap-2 rounded-lg px-1.5 py-1.5 pr-8 text-left outline-none">
+      }} aria-label={asset.name + " " + asset.host + ":" + asset.port} title={t("doubleClickConnect")} className="grid w-full grid-cols-[28px_minmax(0,1fr)_auto] sm:grid-cols-[28px_minmax(0,1fr)] items-center gap-2 rounded-lg px-2 py-2 pr-10 text-left outline-none">
         <span className={cn("grid size-7 place-items-center rounded-md", meta.color, meta.surface)}><Icon className="size-3.5" /></span>
         <span className="min-w-0">
-          <span className="block truncate text-xs font-medium text-[var(--foreground)]">{asset.name}</span>
-          <span className="block truncate font-mono text-[10px] text-[var(--subtle)]">{asset.host}:{asset.port}</span>
+          <span className="block text-[13px] font-semibold text-[var(--foreground)]"><AssetName name={asset.name} /></span>
+          <span title={asset.host + ":" + asset.port} className="block truncate font-mono text-xs text-[var(--subtle)]">{asset.host}:{asset.port}</span>
         </span>
+        <ArrowRight className="size-4 text-[var(--accent)] sm:hidden" />
       </button>
       <button
         type="button"
         onClick={onEdit}
-        className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-[var(--muted)] opacity-55 outline-none transition-opacity hover:bg-[var(--surface)] hover:text-[var(--foreground)] group-hover:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--accent)] group-focus-within:opacity-100"
+        className="absolute right-0 top-1/2 grid size-10 sm:size-8 -translate-y-1/2 place-items-center rounded-md text-[var(--muted)] [@media(hover:hover)]:opacity-0 outline-none transition-opacity hover:bg-[var(--surface)] hover:text-[var(--foreground)] group-hover:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--accent)] group-focus-within:opacity-100"
         aria-label={t("editAsset")}
+        aria-description={asset.name}
         title={t("editAsset")}
       >
         <Pencil className="size-3.5" />

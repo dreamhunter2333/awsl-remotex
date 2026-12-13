@@ -248,7 +248,9 @@ export function useSessions(assets: Asset[], ready: boolean, idleTimeoutMs: numb
     updateSessions(valid)
     activeRef.current = valid.includes(stored.active ?? "") ? stored.active : valid[0]
     setActiveSessionState(activeRef.current)
-    for (const id of valid) {
+    const first = activeRef.current
+    if (!first) return
+    for (const id of [first, ...valid.filter((id) => id !== first)]) {
       const asset = assetsByID.get(id)
       if (asset) connect(asset)
     }

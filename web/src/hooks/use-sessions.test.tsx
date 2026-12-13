@@ -145,19 +145,21 @@ describe("session connection cancellation", () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it("restores stored sessions when StrictMode replays mount effects", async () => {
+  it("restores the active session first without reordering tabs under StrictMode", async () => {
     await act(async () => root.unmount())
     root = createRoot(host)
-    saveSessions({ ids: [asset.id], active: asset.id, activity: { [asset.id]: Date.now() } })
+    saveSessions({ ids: [second.id, asset.id], active: asset.id, activity: { [asset.id]: Date.now() } })
     const connect = vi.spyOn(api, "connectAsset").mockResolvedValue(ticket("restored-ticket"))
     function Restore() {
-      session = useSessions([asset], true, 60_000, "failed", "ended")
+      session = useSessions([asset, second], true, 60_000, "failed", "ended")
       return null
     }
     await act(async () => root.render(<StrictMode><Restore /></StrictMode>))
     expect(connect).toHaveBeenCalledTimes(1)
-    expect(session.sessions).toEqual([asset.id])
+    expect(session.sessions).toEqual([second.id, asset.id])
     expect(session.connections[asset.id]).toEqual(ticket("restored-ticket"))
     await act(async () => session.ready(asset.id))
+    expect(session.connections[second.id]).toEqual(ticket("restored-ticket"))
+    await act(async () => session.ready(second.id))
   })
 })

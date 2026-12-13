@@ -14,9 +14,9 @@ const buttonVariants = cva(
         danger: "shadow-none text-[var(--danger)] hover:bg-[var(--danger-soft)]",
       },
       size: {
-        default: "h-8.5 px-3 text-xs",
-        sm: "h-7 px-2.5 text-[11px]",
-        icon: "size-7",
+        default: "h-11 px-4 text-sm sm:h-10",
+        sm: "h-10 px-3 text-xs sm:h-8",
+        icon: "size-10 sm:size-8",
       },
     },
     defaultVariants: {
@@ -27,7 +27,7 @@ const buttonVariants = cva(
 )
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends React.ComponentProps<"button">,
     VariantProps<typeof buttonVariants> {}
 
 export function Button({ className, variant, size, ...props }: ButtonProps) {

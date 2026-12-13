@@ -41,15 +41,12 @@ export function ClipboardDialog({ open, text, notification, onChange, onClose }:
           aria-label={t("clipboard")}
           className="min-h-48 w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--input)] p-3 font-mono text-xs leading-5 text-[var(--foreground)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] placeholder:text-[var(--subtle)]"
         />
-        <div className="mt-2 flex items-center justify-between gap-3 text-[10px] text-[var(--subtle)]">
-          <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-[var(--green)]" />{t("clipboardLiveSync")}</span>
-          <span className="font-mono tabular-nums">{t("clipboardCharacters", { count: text.length })}</span>
+        <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[var(--subtle)]">
+          <span role={notification?.succeeded === false ? "alert" : "status"} className={notification?.succeeded === false ? "text-[var(--danger)]" : ""}>
+            {notification?.message}
+          </span>
+          <span className="shrink-0 font-mono tabular-nums">{t("clipboardCharacters", { count: text.length })}</span>
         </div>
-        {notification && (
-          <div role={notification.succeeded ? "status" : "alert"} className={`absolute left-1/2 top-[calc(100%+12px)] -translate-x-1/2 whitespace-nowrap rounded-lg border bg-[var(--surface)] px-3 py-2 text-xs shadow-lg ${notification.succeeded ? "border-[var(--green)] text-[var(--foreground)]" : "border-[var(--danger)] text-[var(--danger)]"}`}>
-            {notification.message}
-          </div>
-        )}
       </div>
     </dialog>
   )

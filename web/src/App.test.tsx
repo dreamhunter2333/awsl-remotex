@@ -82,18 +82,20 @@ describe("workspace", () => {
     expect(assetButtons()).toHaveLength(2)
   })
 
-  it("keeps both sidebar toggles in sync when no session is open", async () => {
-    const emptyStateButton = host.querySelector<HTMLButtonElement>('main button[aria-controls="asset-sidebar"]')!
-    const headerButton = host.querySelector<HTMLButtonElement>('header button[aria-controls="asset-sidebar"]')!
-    expect(emptyStateButton.textContent).toBe("collapseSidebar")
-    await act(async () => emptyStateButton.click())
-    expect(emptyStateButton.textContent).toBe("expandSidebar")
-    expect(headerButton.getAttribute("aria-expanded")).toBe("false")
-    await act(async () => emptyStateButton.click())
-    expect(emptyStateButton.textContent).toBe("collapseSidebar")
-    expect(headerButton.getAttribute("aria-expanded")).toBe("true")
-    await act(async () => headerButton.click())
-    expect(emptyStateButton.textContent).toBe("expandSidebar")
+  it("expands the sidebar to find an asset and connects only after confirmation", async () => {
+    const toggle = host.querySelector<HTMLButtonElement>('header button[aria-controls="asset-sidebar"]')!
+    await act(async () => toggle.click())
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    const find = host.querySelector<HTMLButtonElement>('main button[aria-controls="asset-sidebar"]')!
+    expect(find.textContent).toBe("findAsset")
+    await act(async () => find.click())
+    expect(toggle.getAttribute("aria-expanded")).toBe("true")
+    await act(async () => assetButtons()[0].click())
+    expect(host.querySelector("main h1")?.textContent).toBe("A")
+    expect(host.querySelector('[role="tablist"]')).toBeNull()
+    expect(api.connectAsset).not.toHaveBeenCalled()
+    await act(async () => host.querySelector<HTMLButtonElement>("main button")!.click())
+    expect(api.connectAsset).toHaveBeenCalledWith("A", "dark", expect.any(AbortSignal))
   })
 
   it("returns to sign-in when a protected request rejects the current JWT", async () => {
