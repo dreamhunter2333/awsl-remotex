@@ -155,7 +155,7 @@ export function SessionViewport({
 
   useEffect(() => {
     if (!active || !frameReady) return
-    const syncClipboard = () => void controllerRef.current?.syncClipboard()
+    const syncClipboard = () => void controllerRef.current?.syncClipboard("background")
     const clipboard = navigator.clipboard as (Clipboard & { onclipboardchange?: unknown }) | undefined
     const supportsClipboardChange = clipboard && "onclipboardchange" in clipboard
     notifyResizeRef.current?.()

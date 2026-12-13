@@ -3,7 +3,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Manrope Variable", sans-serif;
+  --font-sans: "Manrope Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "JetBrains Mono Variable", monospace;
 }
 
@@ -28,8 +28,8 @@
   --input: #1f2329;
   --canvas: #1f2329;
   --foreground: #dcdfe4;
-  --muted: #9ba3b0;
-  --subtle: #687281;
+  --muted: #b1bac7;
+  --subtle: #a4adbb;
   --border: rgb(220 223 228 / 10%);
   --border-strong: rgb(220 223 228 / 18%);
   --accent: #61afef;
@@ -56,17 +56,17 @@
   --input: #ffffff;
   --canvas: #f7f7f8;
   --foreground: #383a42;
-  --muted: #6f737d;
-  --subtle: #9a9da5;
+  --muted: #59616d;
+  --subtle: #626976;
   --border: rgb(56 58 66 / 11%);
   --border-strong: rgb(56 58 66 / 19%);
-  --accent: #0184bc;
-  --accent-hover: #0075aa;
+  --accent: #006e9d;
+  --accent-hover: #005b84;
   --accent-foreground: #ffffff;
   --accent-soft: rgb(1 132 188 / 11%);
-  --danger: #e45649;
+  --danger: #bc3934;
   --danger-soft: rgb(228 86 73 / 10%);
-  --green: #50a14f;
+  --green: #30783a;
   --green-soft: rgb(80 161 79 / 10%);
   --purple: #a626a4;
   --purple-soft: rgb(166 38 164 / 9%);

@@ -47,6 +47,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
     event.preventDefault()
     if (submitting || deleting) return
     const form = event.currentTarget
+    clearTest()
     setSubmitting(true)
     setError("")
     try {
@@ -60,6 +61,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
 
   const handleDelete = async () => {
     if (!asset || deleting || submitting || !window.confirm(t("confirmDelete", { name: asset.name }))) return
+    clearTest()
     setDeleting(true)
     setError("")
     try {
@@ -125,13 +127,13 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
       if (submitting || deleting) event.preventDefault()
       else onClose()
     }} aria-labelledby={titleID} className="m-auto w-[min(460px,calc(100%-2rem))] rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-[0_24px_80px_var(--shadow)] backdrop:bg-[var(--backdrop)]">
-      <form ref={formRef} onSubmit={handleSubmit} onChange={clearTest} className="p-5">
-        <div className="mb-4 flex items-start justify-between gap-4">
+      <form ref={formRef} onSubmit={handleSubmit} onChange={clearTest} className="flex max-h-[calc(100dvh-3rem)] flex-col">
+        <div className="flex items-center justify-between gap-4 px-5 pt-4 pb-3">
           <h2 id={titleID} className="text-base font-semibold">{asset ? t("editAsset") : t("addRemoteAsset")}</h2>
           <Button type="button" variant="ghost" size="icon" disabled={submitting || deleting} onClick={onClose} aria-label={t("close")}><X className="size-4" /></Button>
         </div>
-        <div className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+        <div inert={submitting || deleting} className="relative min-h-0 min-w-0 space-y-3.5 overflow-y-auto px-5 py-1.5">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("name")}</span><Input name="name" required defaultValue={asset?.name} placeholder="prod-web-01" /></label>
             <label className="block space-y-1.5"><span className="text-xs text-[var(--muted)]">{t("group")}</span><Input name="group" defaultValue={asset && displayGroup(asset.group, "")} placeholder={t("groupPlaceholder")} /></label>
           </div>
@@ -139,7 +141,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
             <legend className="mb-1.5 text-xs text-[var(--muted)]">{t("protocol")}</legend>
             <div className="grid grid-cols-3 gap-1.5">
               {(["ssh", "rdp", "vnc"] as Protocol[]).map((item) => (
-                <button key={item} type="button" onClick={() => changeProtocol(item)} className={cn("h-8 rounded-md border text-[11px] font-semibold uppercase transition", protocol === item ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-hover)]")}>{item}</button>
+                <button key={item} type="button" aria-pressed={protocol === item} onClick={() => changeProtocol(item)} className={cn("min-h-10 rounded-md sm:min-h-8 border text-xs font-semibold uppercase transition", protocol === item ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-hover)]")}>{item}</button>
               ))}
             </div>
           </fieldset>
@@ -152,11 +154,11 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
             <legend className="mb-1.5 text-xs text-[var(--muted)]">{t("authentication")}</legend>
             <div className={cn("grid gap-1.5", protocol === "ssh" ? "grid-cols-3" : "grid-cols-2")}>
               {credentialTypes.map((item) => (
-                <button key={item} type="button" onClick={() => {
+                <button key={item} type="button" aria-pressed={credentialType === item} onClick={() => {
                   if (item === credentialType) return
                   clearTest()
                   setCredentialType(item)
-                }} className={cn("h-8 rounded-md border px-2 text-[11px] font-medium transition", credentialType === item ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-hover)]")}>
+                }} className={cn("min-h-10 rounded-md sm:min-h-8 border px-2 text-xs font-medium transition", credentialType === item ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-hover)]")}>
                   {item === "prompt" ? t("noSavedCredential") : item === "password" ? t("passwordCredential") : t("privateKeyCredential")}
                 </button>
               ))}
@@ -188,15 +190,15 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
                 <label className="flex cursor-pointer items-center justify-between gap-3">
                   <span>
                     <span className="block text-xs font-medium">{t("customVNCSettings")}</span>
-                    <span className="mt-0.5 block text-[11px] text-[var(--muted)]">{t("customVNCSettingsHint")}</span>
+                    <span className="mt-0.5 block text-xs text-[var(--muted)]">{t("customVNCSettingsHint")}</span>
                   </span>
                   <input className="peer sr-only" type="checkbox" checked={customVNCSettings} onChange={(event) => setCustomVNCSettings(event.target.checked)} />
                   <span className="relative h-5 w-9 shrink-0 rounded-full bg-[var(--border-strong)] transition-colors peer-checked:bg-[var(--accent)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)] peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
                 </label>
                 {customVNCSettings && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <label className="space-y-1.5">
-                      <span className="text-[11px] text-[var(--muted)]">{t("vncEncoding")}</span>
+                      <span className="text-xs text-[var(--muted)]">{t("vncEncoding")}</span>
                       <Select name="vncEncodings" defaultValue={asset?.settings?.vnc?.encodings ?? "default"}>
                         <SelectTrigger className="h-8 w-full border border-[var(--border)] bg-[var(--input)]"><SelectValue /></SelectTrigger>
                         <SelectContent container={dialog}>
@@ -206,7 +208,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
                       </Select>
                     </label>
                     <label className="space-y-1.5">
-                      <span className="text-[11px] text-[var(--muted)]">{t("colorDepth")}</span>
+                      <span className="text-xs text-[var(--muted)]">{t("colorDepth")}</span>
                       <Select name="vncColorDepth" defaultValue={String(asset?.settings?.vnc?.colorDepth ?? "default")}>
                         <SelectTrigger className="h-8 w-full border border-[var(--border)] bg-[var(--input)]"><SelectValue /></SelectTrigger>
                         <SelectContent container={dialog}>
@@ -216,7 +218,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
                       </Select>
                     </label>
                     <label className="space-y-1.5">
-                      <span className="text-[11px] text-[var(--muted)]">{t("cursorRendering")}</span>
+                      <span className="text-xs text-[var(--muted)]">{t("cursorRendering")}</span>
                       <Select name="vncCursor" defaultValue={asset?.settings?.vnc?.cursor ?? "default"}>
                         <SelectTrigger className="h-8 w-full border border-[var(--border)] bg-[var(--input)]"><SelectValue /></SelectTrigger>
                         <SelectContent container={dialog}>
@@ -226,7 +228,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
                       </Select>
                     </label>
                     <label className="space-y-1.5">
-                      <span className="text-[11px] text-[var(--muted)]">{t("wheelDirection")}</span>
+                      <span className="text-xs text-[var(--muted)]">{t("wheelDirection")}</span>
                       <Select name="vncWheelDirection" defaultValue={asset?.settings?.vnc?.wheelDirection ?? "default"}>
                         <SelectTrigger className="h-8 w-full border border-[var(--border)] bg-[var(--input)]"><SelectValue /></SelectTrigger>
                         <SelectContent container={dialog}>
@@ -236,7 +238,7 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
                       </Select>
                     </label>
                     <label className="space-y-1.5">
-                      <span className="text-[11px] text-[var(--muted)]">{t("clipboardEncoding")}</span>
+                      <span className="text-xs text-[var(--muted)]">{t("clipboardEncoding")}</span>
                       <Select name="vncClipboardEncoding" defaultValue={asset?.settings?.vnc?.clipboardEncoding ?? "default"}>
                         <SelectTrigger className="h-8 w-full border border-[var(--border)] bg-[var(--input)]"><SelectValue /></SelectTrigger>
                         <SelectContent container={dialog}>
@@ -250,10 +252,10 @@ export function AssetDialog({ asset, onClose, onSubmit, onDelete }: {
               </div>
             </details>
           )}
-          {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
         </div>
-        <p role="status" className={cn("text-xs not-empty:mt-3.5", testResult?.loginUnverified ? "text-[var(--muted)]" : testResult?.reachable ? "text-[var(--green)]" : "text-[var(--danger)]")}>{testMessage}</p>
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        {error && <p role="alert" className="mt-2 max-h-[20dvh] overflow-auto px-5 text-xs text-[var(--danger)]">{error}</p>}
+        <p role="status" className={cn("max-h-[20dvh] overflow-auto px-5 text-xs not-empty:mt-2", testResult?.loginUnverified ? "text-[var(--muted)]" : testResult?.reachable ? "text-[var(--green)]" : "text-[var(--danger)]")}>{testMessage}</p>
+        <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--border)] px-4 py-3">
           <Button type="button" variant="outline" size="sm" disabled={testing || submitting || deleting} onClick={testConnection}><Activity className="size-3.5" />{testing ? t("testingConnection") : t("testConnection")}</Button>
           {asset && (
             <Button type="button" variant="danger" size="sm" disabled={deleting || submitting} onClick={handleDelete}><Trash2 className="size-3.5" />{deleting ? t("deleting") : t("deleteAsset")}</Button>

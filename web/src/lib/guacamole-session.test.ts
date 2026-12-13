@@ -400,7 +400,10 @@ describe("Guacamole direct session", () => {
     expect(clipboard).toHaveBeenLastCalledWith("local-to-remote", true, "弹窗中的剪贴板")
 
     readClipboard.mockRejectedValue(new Error("denied"))
-    await session.syncClipboard()
+    await session.syncClipboard("background")
+    expect(clipboard).toHaveBeenCalledTimes(3)
+    await Promise.all([session.syncClipboard("background"), session.syncClipboard()])
+    expect(clipboard).toHaveBeenCalledTimes(4)
     await session.syncClipboard()
     expect(clipboard).toHaveBeenCalledTimes(5)
     expect(clipboard).toHaveBeenLastCalledWith("local-to-remote", false)
