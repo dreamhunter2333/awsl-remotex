@@ -154,7 +154,7 @@ async function testDesktop(protocol, sessionId) {
 
 async function testSSH(sessionId) {
   const gif = gifenc.GIFEncoder()
-  frame(gif, (await call("screenshot", { sessionId, waitMs: 800 })).image)
+  frame(gif, (await call("screenshot", { sessionId, waitMs: 4500 })).image)
   for (const text of ["echo RemoteX", " > /tmp/ssh-result"]) {
     frame(gif, (await call("type_text", { sessionId, text })).image)
   }
@@ -178,12 +178,14 @@ try {
   assert.equal((await fetch(base + "/api/assets", { headers })).status, 401)
   for (const protocol of ["ssh", "rdp", "vnc"]) {
     const sessionId = await connect(protocol, token)
-    try {
-      if (protocol === "ssh") await testSSH(sessionId)
-      else await testDesktop(protocol, sessionId)
-    } finally {
-      assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
+    if (protocol === "ssh") {
+      await testSSH(sessionId)
+      await delay(3800)
+      assert.deepEqual(await call("list_sessions", {}), [], "SSH must expire after 3s idle")
+      continue
     }
+    await testDesktop(protocol, sessionId)
+    assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
   }
   assert.deepEqual(await call("list_sessions", {}), [])
 } finally {

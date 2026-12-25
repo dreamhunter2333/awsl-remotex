@@ -34,7 +34,7 @@ trap 'exit 143' TERM
 
 compose build app desktop tests
 if [ "${1:-}" = --mcp ]; then
-  export MCP_POINTER_TEST=1
+  export MCP_POINTER_TEST=1 E2E_IDLE_TIMEOUT=3s
   export E2E_MCP_TOKEN=fixture-mcp-token-0123456789abcdef
   compose up --detach --no-build --wait --wait-timeout 150 app open-app desktop
   compose run --name "$runner" --no-deps --entrypoint node tests mcp.mjs
@@ -42,4 +42,7 @@ if [ "${1:-}" = --mcp ]; then
 fi
 
 compose up --detach --no-build --wait --wait-timeout 150 app open-app oidc-app desktop
+compose exec -T proxy curl --silent --show-error --fail --fail-early --retry 40 --retry-delay 2 --retry-all-errors \
+  --cacert /test-ca/root.crt --cookie CF_Authorization=fixture-access \
+  'https://{app,access,oidc,proxy-jwt}.remotex.test/api/ready' >/dev/null
 compose run --name "$runner" --no-deps tests "$@"

@@ -21,6 +21,7 @@ services:
     environment:
       <<: *app-env
       MCP_TOKEN: ${E2E_MCP_TOKEN:-}
+      SESSION_IDLE_TIMEOUT: ${E2E_IDLE_TIMEOUT:-24h}
       AUTH_USERNAME: e2e
       AUTH_PASSWORD: fixture-app-password
     healthcheck: *app-health
@@ -84,9 +85,7 @@ services:
       test:
         - CMD-SHELL
         - >-
-          curl --silent --head --fail-early --cacert /data/caddy/pki/authorities/local/root.crt
-          "https://{app,access,oidc,proxy-jwt}.remotex.test/" >/dev/null
-          && wget --no-check-certificate -qO /dev/null https://auth.remotex.test/.well-known/openid-configuration
+          wget --no-check-certificate -qO /dev/null https://auth.remotex.test/.well-known/openid-configuration
           && wget --no-check-certificate -qO /dev/null https://auth.remotex.test/fixture-proxy-jwks
           && cp /data/caddy/pki/authorities/local/root.crt /test-ca/root.crt
           && chmod 644 /test-ca/root.crt

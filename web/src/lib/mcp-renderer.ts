@@ -14,7 +14,7 @@ let idleMs = 900_000
 interface Session {
   client: Client
   asset: Asset
-  activity: number
+  idleTimer?: number
   position?: "remote" | "input"
   cursorImage?: HTMLCanvasElement
 }
@@ -40,16 +40,11 @@ function listSessions() {
 async function disconnect(id: string) {
   const session = sessions.get(id)
   if (!session) return { disconnected: false }
+  window.clearTimeout(session.idleTimer)
   sessions.delete(id)
   session.client.disconnect()
   return { disconnected: true, revoked: await disconnectRemote(id) }
 }
-
-setInterval(() => {
-  for (const [id, session] of sessions) {
-    if (Date.now() - session.activity >= idleMs) void disconnect(id)
-  }
-}, 1000)
 
 async function connect({ asset, auth, tunnelTicket, sessionId, width = 1280, height = 800 }: {
   asset: Asset; auth: GuacamoleAuthResponse; tunnelTicket?: string; sessionId: string; width?: number; height?: number
@@ -58,7 +53,7 @@ async function connect({ asset, auth, tunnelTicket, sessionId, width = 1280, hei
   const signal = AbortSignal.timeout(25_000)
   const tunnel = new sdk.WebSocketTunnel("/guacamole/websocket-tunnel")
   const client = new sdk.Client(tunnel)
-  const session: Session = { client, asset, activity: Date.now() }
+  const session: Session = { client, asset }
   const handle = tunnel.oninstruction!
   tunnel.oninstruction = (opcode, args) => {
     handle(opcode, args)
@@ -107,7 +102,6 @@ async function connect({ asset, auth, tunnelTicket, sessionId, width = 1280, hei
 function active(id: string) {
   const session = sessions.get(id)
   if (!session) throw new Error("Session unavailable")
-  session.activity = Date.now()
   return session
 }
 
@@ -137,9 +131,10 @@ function drawPointer(canvas: HTMLCanvasElement, session: Session, cursor: NonNul
 }
 
 async function screenshot(id: string, waitMs = 300, showCursor = true) {
-  active(id)
+  window.clearTimeout(active(id).idleTimer)
   await delay(waitMs)
   const session = active(id)
+  session.idleTimer = window.setTimeout(() => void disconnect(id), idleMs)
   const result = info(id, session)
   const canvas = session.client.getDisplay().flatten()
   if (showCursor && result.cursor) drawPointer(canvas, session, result.cursor)
