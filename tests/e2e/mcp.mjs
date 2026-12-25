@@ -91,7 +91,7 @@ async function testPointer(protocol, token, page) {
     }
     await capture(page, sessionId, protocol + "-hidden", to, false)
   } finally {
-    await call("disconnect", { sessionId })
+    assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
   }
 }
 

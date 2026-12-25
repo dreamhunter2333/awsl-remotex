@@ -7,7 +7,7 @@ import { parseShortcut } from "./shortcuts"
 
 const sdk = assertGuacamoleSDK(window.Guacamole)
 const sessions = new Map<string, Session>()
-declare function disconnectRemote(id: string): Promise<void>
+declare function disconnectRemote(id: string): Promise<boolean>
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 let idleMs = 900_000
 
@@ -42,8 +42,7 @@ async function disconnect(id: string) {
   if (!session) return { disconnected: false }
   sessions.delete(id)
   session.client.disconnect()
-  await disconnectRemote(id)
-  return { disconnected: true }
+  return { disconnected: true, revoked: await disconnectRemote(id) }
 }
 
 setInterval(() => {
@@ -88,8 +87,9 @@ async function connect({ asset, auth, tunnelTicket, sessionId, width = 1280, hei
       }
       client.onsync = () => {
         const display = client.getDisplay()
-        if (!display.getWidth() || !display.getHeight()) return
-        display.flush(() => resolve())
+        display.flush(() => {
+          if (display.getWidth() && display.getHeight()) resolve()
+        })
       }
       client.connect(buildGuacamoleConnectData({
         ...auth, connectionID: asset.name, tunnelTicket, width, height, dpi: 96, audio: [], video: [],

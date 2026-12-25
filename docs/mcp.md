@@ -39,7 +39,7 @@ MCP 令牌独立于网页认证。使用密码、OIDC、代理 JWT 或关闭网�
 | `mouse` | 使用 `sessionId`、`action`、`x`、`y`。支持 `move`、`click`、`double_click`、`drag` 和滚轮 `up`、`down`。拖动时用 `to` 指定终点，滚轮用 `steps` 指定步数，`button` 可选 `left`、`middle`、`right`。 |
 | `press_key` | 传入 `sessionId` 和 `key`，例如 `Enter`、`Ctrl+C` 或 `Alt+Tab`。 |
 | `type_text` | 传入 `sessionId` 和 `text`，最多 2000 个字符。换行会按回车。字符支持取决于远端键盘布局和协议。 |
-| `disconnect` | 传入 `sessionId` 断开连接并请求撤销 Guacamole 令牌。 |
+| `disconnect` | 传入 `sessionId` 断开连接并撤销 Guacamole 令牌。若三次请求均失败，返回 `revoked: false`，令牌可能仍然有效。 |
 
 先用 `mouse` 悬停，等待提示浮现，再核对截图中的蓝白圆环和返回的 `cursor`。确认目标后可用相同坐标调用 `click`。坐标从原始截图左上角的 (0, 0) 起算。键鼠操作都返回新截图，`waitMs` 控制截图前的等待时间，默认 300 毫秒，最多 5000 毫秒。
 

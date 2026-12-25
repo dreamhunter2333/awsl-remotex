@@ -33,9 +33,8 @@ func (c *client) open() error {
 	defer timer.Stop()
 	err := chromedp.Do(page,
 		chromedp.Navigate(c.origin+"/mcp-renderer.html"),
-		chromedp.ExposeFunc("disconnectRemote", func(_ context.Context, id string) (chromedp.Void, error) {
-			c.disconnect(id)
-			return chromedp.Void{}, nil
+		chromedp.ExposeFunc("disconnectRemote", func(_ context.Context, id string) (bool, error) {
+			return c.disconnect(id), nil
 		}),
 		chromedp.Evaluate[chromedp.Void](fmt.Sprintf("window.remote.initialize(%d)", c.config.IdleTimeout.Milliseconds())),
 	)
