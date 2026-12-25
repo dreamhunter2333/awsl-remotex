@@ -9,6 +9,7 @@ import (
 
 	"github.com/dreamhunter2333/awsl-remotex/internal/assets"
 	"github.com/dreamhunter2333/awsl-remotex/internal/auth"
+	"github.com/dreamhunter2333/awsl-remotex/internal/control"
 	"github.com/dreamhunter2333/awsl-remotex/internal/database"
 	"github.com/dreamhunter2333/awsl-remotex/internal/guacamole"
 	"github.com/dreamhunter2333/awsl-remotex/internal/remotemcp"
@@ -67,15 +68,17 @@ func New(store *database.Store, logger *slog.Logger, config Config) (http.Handle
 	if server.sessionIdleTimeout <= 0 {
 		server.sessionIdleTimeout = 24 * time.Hour
 	}
+	controls := control.New(upstream, server.assets, server.auth, server.sessionIdleTimeout)
 	mcp, err := remotemcp.New(remotemcp.Config{
 		Token: config.MCPToken, AssetIDs: config.MCPAssetIDs,
-		Assets: server.assets, Auth: server.auth, Upstream: upstream, IdleTimeout: server.sessionIdleTimeout,
+		Control: controls,
 	})
 	if err != nil {
 		return nil, err
 	}
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, middleware.Recoverer)
+	server.mountControls(router, controls)
 	router.Handle("/mcp", mcp)
 	router.Get("/api/health", server.health)
 	router.Get("/api/ready", server.ready)

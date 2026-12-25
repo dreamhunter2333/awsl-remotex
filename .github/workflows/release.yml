@@ -18,11 +18,11 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  mcp-e2e:
-    uses: ./.github/workflows/mcp-e2e.yml
+  ci:
+    uses: ./.github/workflows/ci.yml
 
   publish:
-    needs: mcp-e2e
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,17 +41,14 @@ jobs:
         working-directory: web
         run: |
           pnpm install --frozen-lockfile
-          pnpm test
           pnpm build
 
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
-      - name: Test and cross-compile server
+      - name: Cross-compile server
         run: |
-          go test -race ./...
-          go vet ./...
           mkdir -p dist
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build \

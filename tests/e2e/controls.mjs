@@ -22,7 +22,40 @@ async function post(path, input, token) {
   return response.json()
 }
 
-async function call(name, args) {
+const mode = process.argv[2]
+const screens = "/artifacts/screens/" + mode
+const credentials = { username: "e2e", password: "fixture-app-password" }
+const { token } = await post("/api/auth/login", credentials)
+const control = base + "/api/control"
+
+async function request(path, method, input, jwt = token) {
+  return fetch(control + path, {
+    method,
+    headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  })
+}
+
+async function api(name, { sessionId, ...input }) {
+  const session = "/sessions/" + sessionId
+  const routes = {
+    list_assets: ["/assets", "GET"],
+    list_sessions: ["/sessions", "GET"],
+    connect: ["/sessions", "POST", input],
+    screenshot: [session + "/screenshot", "POST", input],
+    mouse: [session + "/mouse", "POST", input],
+    press_key: [session + "/key", "POST", input],
+    type_text: [session + "/text", "POST", input],
+    disconnect: [session, "DELETE"],
+  }
+  const response = await request(...routes[name])
+  const result = await response.json()
+  assert.ok(response.ok, name + " " + response.status + " " + result.error)
+  if (result.image) result.image = { mimeType: "image/png", data: result.image }
+  return result
+}
+
+async function mcp(name, args) {
   const result = await client.callTool({ name, arguments: args })
   assert.ok(!result.isError, name + " " + result.content[0].text)
   const info = JSON.parse(result.content[0].text)
@@ -41,7 +74,7 @@ function frame(gif, image, duration = 850) {
 
 async function saveGif(gif, protocol) {
   gif.finish()
-  await writeFile("/artifacts/screens/" + protocol + ".gif", gif.bytes())
+  await writeFile(screens + "/" + protocol + ".gif", gif.bytes())
 }
 
 function checkPointer(pixels, { x, y }, visible, local) {
@@ -98,7 +131,7 @@ async function testDesktop(protocol, sessionId) {
       assert.equal(cursor.y, point.y)
       checkPointer(pixels, point, showCursor, cursor.shape === "local")
     }
-    if (name) await writeFile("/artifacts/screens/" + protocol + "-" + name + ".png", Buffer.from(image.data, "base64"))
+    if (name) await writeFile(screens + "/" + protocol + "-" + name + ".png", Buffer.from(image.data, "base64"))
     return cursor
   }
 
@@ -167,28 +200,53 @@ async function testSSH(sessionId) {
   console.log("SSH command output verified")
 }
 
-await mkdir("/artifacts/screens", { recursive: true })
+const call = mode === "api" ? api : mcp
+await mkdir(screens, { recursive: true })
 assert.equal((await fetch("http://open-app:8080/mcp")).status, 404)
-assert.equal((await fetch(url)).status, 401)
-assert.equal((await fetch(url, { headers: { ...headers, Origin: base } })).status, 403)
-await client.connect(transport)
-try {
-  const { token } = await post("/api/auth/login", { username: "e2e", password: "fixture-app-password" })
+assert.equal((await fetch("http://open-app:8080/api/control/sessions")).status, 401)
+assert.equal((await fetch(control + "/sessions")).status, 401)
+if (mode === "api") {
+  assert.equal((await fetch(url)).status, 404)
+  assert.equal((await request("/sessions", "POST", { assetId: "0".repeat(32), auth: {} })).status, 400)
+} else {
+  assert.equal((await fetch(url)).status, 401)
+  assert.equal((await fetch(url, { headers: { ...headers, Origin: base } })).status, 403)
   assert.equal((await fetch(url, { headers: { Authorization: "Bearer " + token } })).status, 401)
   assert.equal((await fetch(base + "/api/assets", { headers })).status, 401)
+  assert.equal((await fetch(control + "/sessions", { headers })).status, 401)
+  await client.connect(transport)
+}
+
+try {
+  const other = await post("/api/auth/login", credentials)
   for (const protocol of ["ssh", "rdp", "vnc"]) {
     const sessionId = await connect(protocol, token)
+    const path = "/sessions/" + sessionId
+    assert.deepEqual(await (await request("/sessions", "GET", undefined, other.token)).json(), [])
+    assert.equal((await request(path + "/screenshot", "POST", {}, other.token)).status, 404)
     if (protocol === "ssh") {
       await testSSH(sessionId)
       await delay(3800)
       assert.deepEqual(await call("list_sessions", {}), [], "SSH must expire after 3s idle")
       continue
     }
+    if (mode === "api") {
+      const move = { action: "move", x: 0, y: 0 }
+      assert.equal((await request(path + "/mouse", "POST", { ...move, x: -1 })).status, 400)
+      assert.equal((await request(path + "/mouse", "POST", { ...move, sessionId })).status, 400)
+    }
     await testDesktop(protocol, sessionId)
     assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
   }
   assert.deepEqual(await call("list_sessions", {}), [])
+  assert.equal((await fetch(base + "/api/auth/session", {
+    method: "DELETE", headers: { Authorization: "Bearer " + token },
+  })).status, 204)
+  assert.equal((await request("/sessions", "GET")).status, 401)
+  console.log(mode, "controls passed")
 } finally {
-  await transport.terminateSession()
-  await client.close()
+  if (mode === "mcp") {
+    await transport.terminateSession()
+    await client.close()
+  }
 }

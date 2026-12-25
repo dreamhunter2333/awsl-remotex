@@ -1,4 +1,4 @@
-package remotemcp
+package control
 
 import (
 	"context"
@@ -26,8 +26,8 @@ type guacamoleAuth struct {
 	Source string `json:"dataSource"`
 }
 
-func (c *client) authorize(ctx context.Context, ticket assets.ConnectionTicket, args map[string]any) error {
-	upstream := c.config.Upstream
+func (c *Client) authorize(ctx context.Context, ticket assets.ConnectionTicket, args map[string]any) error {
+	upstream := c.service.upstream
 	if upstream == nil {
 		return errors.New("Guacamole is not configured")
 	}
@@ -56,7 +56,7 @@ func (c *client) authorize(ctx context.Context, ticket assets.ConnectionTicket, 
 	cleanup := sync.OnceValue(func() bool {
 		defer c.connections.Delete(id)
 		if session != "" {
-			c.config.Auth.RevokeSession(session)
+			c.service.auth.RevokeSession(session)
 		}
 		for _, backoff := range []time.Duration{0, 250 * time.Millisecond, time.Second} {
 			time.Sleep(backoff)
@@ -64,16 +64,16 @@ func (c *client) authorize(ctx context.Context, ticket assets.ConnectionTicket, 
 				return true
 			}
 		}
-		slog.Warn("MCP Guacamole session revocation failed after three attempts")
+		slog.Warn("Control Guacamole session revocation failed after three attempts")
 		return false
 	})
-	if c.config.Auth.Required() {
-		session, err = c.config.Auth.IssueSession("mcp", time.Time{})
+	if c.service.auth.Required() {
+		session, err = c.service.auth.IssueSession("control", time.Time{})
 		if err != nil {
 			cleanup()
 			return err
 		}
-		tunnel, err := c.config.Auth.IssueTunnelForSession(session)
+		tunnel, err := c.service.auth.IssueTunnelForSession(session)
 		if err != nil || tunnel == "" {
 			cleanup()
 			return errors.New("Tunnel unavailable")
@@ -105,12 +105,12 @@ func revoke(upstream *url.URL, token string) bool {
 	return resp.StatusCode >= 200 && resp.StatusCode < 300 || resp.StatusCode == http.StatusNotFound
 }
 
-func (c *client) disconnect(id string) bool {
+func (c *Client) disconnect(id string) bool {
 	fn, ok := c.connections.Load(id)
 	return !ok || fn.(func() bool)()
 }
 
-func (c *client) disconnectAll() {
+func (c *Client) disconnectAll() {
 	var wg sync.WaitGroup
 	c.connections.Range(func(_, fn any) bool {
 		wg.Go(func() { fn.(func() bool)() })

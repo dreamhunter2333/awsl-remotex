@@ -171,6 +171,16 @@ func (gate *Gate) Authenticated(request *http.Request) bool {
 	return !gate.Required() || gate.activeSession(bearer(request)) != nil
 }
 
+func (gate *Gate) SessionContext(request *http.Request) context.Context {
+	session := gate.verify(bearer(request), apiAudience)
+	if session == nil {
+		return nil
+	}
+	gate.mu.Lock()
+	defer gate.mu.Unlock()
+	return gate.sessions[session.ID].ctx
+}
+
 func (gate *Gate) SessionExpiry(request *http.Request) time.Time {
 	if session := gate.activeSession(bearer(request)); session != nil {
 		return session.ExpiresAt.Time

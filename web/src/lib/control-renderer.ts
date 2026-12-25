@@ -196,7 +196,7 @@ function mouse({ sessionId, x, y, action, to, button = "left", steps = 3 }: Poin
 
 type Screen = { sessionId: string; waitMs?: number; showCursor?: boolean }
 
-const tools = {
+const operations = {
   connect,
   list_sessions: listSessions,
   disconnect: ({ sessionId }: Screen) => disconnect(sessionId),
@@ -215,19 +215,19 @@ const tools = {
   },
 }
 
-async function run<K extends keyof typeof tools>(name: K, input: Parameters<typeof tools[K]>[0]) {
+async function run<K extends keyof typeof operations>(name: K, input: Parameters<typeof operations[K]>[0]) {
   try {
-    const tool = tools[name] as (args: typeof input) => ReturnType<typeof tools[K]>
-    const result = await tool(input)
+    const operation = operations[name] as (args: typeof input) => ReturnType<typeof operations[K]>
+    const result = await operation(input)
     if ("image" in result) {
       const { image, ...info } = result
-      return { text: JSON.stringify(info), image }
+      return { data: info, image }
     }
-    return { text: JSON.stringify(result) }
+    return { data: result }
   } catch (error) {
     const message = error instanceof Error ? error.message : ""
     const safe = /^(Disconnect a session first|Session unavailable|Frame unavailable|Unsupported key|Outside the screen|Drag requires a destination|authentication|forbidden|dns|certificate|security|timeout|busy|conflict|upstream|disconnected)$/
-    return { error: safe.test(message) ? message : "Remote operation failed. Check the asset or reconnect to MCP." }
+    return { error: safe.test(message) ? message : "Remote operation failed. Check the asset or reconnect." }
   }
 }
 

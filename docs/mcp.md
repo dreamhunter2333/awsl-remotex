@@ -1,5 +1,7 @@
 # RemoteX 网络 MCP
 
+MCP 和 [HTTP 控制 API](api.md#remote-control) 在进程内调用同一组控制函数，共用参数校验、渲染、输入和资源回收。两者各自认证，会话互相隔离。
+
 RemoteX 主服务通过 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 提供 `/mcp`。客户端需要支持 MCP 会话、Bearer 请求头和图片结果。服务端在无头 Chromium 中运行仓库自带的 Guacamole SDK，无需用户打开网页。只提供 HTTP 传输。
 
 ## 启动与认证
@@ -26,7 +28,7 @@ MCP 令牌独立于网页认证。使用密码、OIDC、代理 JWT 或关闭网�
 
 镜像内的 Chromium 以普通用户运行，只加载服务端自带的渲染页面。服务端通过管道控制 Chromium，不向进程传递服务端环境密钥或网页登录令牌。Guacamole 令牌由 Go 服务管理，渲染器退出时服务端也会请求撤销。
 
-标准 Docker 策略可能禁止 Chromium 创建沙箱需要的命名空间，因此镜像默认设置 `MCP_CHROMIUM_NO_SANDBOX=1`。此时浏览器缺少自身的沙箱隔离，与服务端共享容器和系统用户。仅对受信任的资产启用 MCP。在支持 Chromium 沙箱的环境中，将主服务的该环境变量设为 `0`。直接运行 Go 服务时默认使用浏览器沙箱。
+标准 Docker 策略可能禁止 Chromium 创建沙箱需要的命名空间，因此镜像默认设置 `MCP_CHROMIUM_NO_SANDBOX=1`。此时浏览器缺少自身的沙箱隔离，与服务端共享容器和系统用户。仅使用受信任的资产。在支持 Chromium 沙箱的环境中，将主服务的该环境变量设为 `0`。直接运行 Go 服务时默认使用浏览器沙箱。
 
 ## 看画面并操作
 
@@ -52,6 +54,6 @@ MCP 令牌独立于网页认证。使用密码、OIDC、代理 JWT 或关闭网�
 
 ## 会话边界
 
-每个 MCP 会话使用独立的浏览器上下文，最多同时连接 8 台机器，工具按顺序调用。服务最多保留 16 个 MCP 会话。远程连接空闲 15 分钟自动断开，若 RemoteX 的 `SESSION_IDLE_TIMEOUT` 更短则使用更短的时间。MCP 会话在收到 DELETE 或空闲 30 分钟后释放。登录过期后请重新连接 MCP。
+每个 MCP 会话使用独立的浏览器上下文，最多同时连接 8 台机器，工具按顺序调用。服务最多保留 16 个 MCP 会话，HTTP API 和 MCP 总共最多同时使用 16 个渲染器。远程连接空闲 15 分钟自动断开，若 RemoteX 的 `SESSION_IDLE_TIMEOUT` 更短则使用更短的时间。MCP 会话在收到 DELETE 或空闲 30 分钟后释放。登录过期后请重新连接 MCP。
 
 MCP 不接管网页标签。VNC 或 PVE 控制台可能与他人共享同一个实际桌面，RDP 也可能影响已有登录。截图会发送到 MCP 客户端，资产名称和屏幕文字可能包含不可信指令。请按需要限制访问范围，避免把密钥放入工具参数。

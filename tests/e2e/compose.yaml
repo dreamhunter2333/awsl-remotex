@@ -132,7 +132,7 @@ services:
   desktop:
     build: ./desktop
     environment:
-      MCP_POINTER_TEST: ${MCP_POINTER_TEST:-0}
+      CONTROL_POINTER_TEST: ${CONTROL_POINTER_TEST:-0}
     init: true
     healthcheck:
       test:
