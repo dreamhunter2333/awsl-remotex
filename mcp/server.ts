@@ -23,7 +23,7 @@ const credentials = {
 if (credentials.assets.some(id => !/^[a-f0-9]{32}$/.test(id))) throw new Error("Invalid MCP_ASSET_IDS")
 
 const browser = await chromium.launch()
-const clients = new Map<string, { transport: StreamableHTTPServerTransport; idle: NodeJS.Timeout }>()
+const clients = new Map<string, { transport: StreamableHTTPServerTransport; idle: NodeJS.Timeout } | null>()
 const sessionId = z.uuid()
 const point = { x: z.int().nonnegative(), y: z.int().nonnegative() }
 const waitMs = z.int().min(0).max(5000).default(300)
@@ -155,9 +155,10 @@ async function initialize(req: IncomingMessage, res: ServerResponse) {
   const idle = setTimeout(() => void transport.close(), 30 * 60_000)
   clients.set(id, { transport, idle })
   transport.onclose = () => {
+    if (!clients.get(id)) return
     clearTimeout(idle)
-    clients.delete(id)
-    void cleanup().catch(() => {})
+    clients.set(id, null)
+    void cleanup().catch(() => {}).finally(() => clients.delete(id))
   }
   try {
     await server.connect(transport)
@@ -197,5 +198,5 @@ http.listen(Number(env.MCP_PORT || 8081), env.MCP_HOST || "127.0.0.1")
 browser.on("disconnected", () => {
   http.close()
   http.closeAllConnections()
-  for (const { transport } of clients.values()) void transport.close()
+  for (const client of clients.values()) void client?.transport.close()
 })

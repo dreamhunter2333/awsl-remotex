@@ -10,6 +10,7 @@ import { parseShortcut } from "../web/src/lib/shortcuts"
 
 const sdk = assertGuacamoleSDK(window.Guacamole)
 const sessions = new Map<string, Session>()
+const revocations = new Set<Promise<void>>()
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 let idleMs: number
 let loggedIn = false
@@ -62,8 +63,14 @@ export async function disconnect(id: string) {
   const session = sessions.get(id)
   if (!session) return { disconnected: false }
   sessions.delete(id)
-  session.client.disconnect()
-  await revokeGuacamoleSession(session.token)
+  const revocation = revokeGuacamoleSession(session.token)
+  revocations.add(revocation)
+  try {
+    session.client.disconnect()
+  } finally {
+    await revocation
+    revocations.delete(revocation)
+  }
   return { disconnected: true }
 }
 
@@ -75,6 +82,7 @@ setInterval(() => {
 
 export async function close() {
   await Promise.all([...sessions.keys()].map(disconnect))
+  await Promise.all(revocations)
   if (loggedIn) await api.logout()
 }
 
