@@ -209,7 +209,11 @@ func (gate *Gate) ConsumeTunnel(ctx context.Context, raw string) (context.Contex
 }
 
 func (gate *Gate) Logout(request *http.Request) {
-	session := gate.verify(bearer(request), apiAudience)
+	gate.RevokeSession(bearer(request))
+}
+
+func (gate *Gate) RevokeSession(token string) {
+	session := gate.verify(token, apiAudience)
 	if session == nil {
 		return
 	}

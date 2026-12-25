@@ -1,25 +1,26 @@
 # RemoteX 网络 MCP
 
-MCP 服务通过 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 提供 `/mcp`。客户端需要支持 MCP 会话、Bearer 请求头和图片结果。服务端在无头 Chromium 中运行仓库自带的 Guacamole SDK，无需用户打开网页。只提供 HTTP 传输。
+RemoteX 主服务通过 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 提供 `/mcp`。客户端需要支持 MCP 会话、Bearer 请求头和图片结果。服务端在无头 Chromium 中运行仓库自带的 Guacamole SDK，无需用户打开网页。只提供 HTTP 传输。
 
 ## 启动与认证
 
-在仓库根目录使用项目自带的 `compose.yaml`，先按 [部署说明](deployment.md) 配好 RemoteX。单独使用 README 中的镜像示例不会构建 MCP 服务。
+MCP 与网页共用主服务的地址和端口，发布镜像和源码构建镜像均包含 Chromium。默认关闭，未设置 `MCP_TOKEN` 时访问 `/mcp` 返回 404。
 
-1. 用 `openssl rand -hex 32` 生成独立令牌，写入本地 `.env` 的 `MCP_TOKEN`。令牌至少 32 个字符，可用字母、数字和 `._~-`。缺失或格式无效时服务无法启动。
-2. 建议设置 `MCP_ASSET_IDS`，填写允许访问的资产 ID，以英文逗号分隔。可以通过已认证的 [资产列表接口](api.md) 获取 ID。留空时，令牌持有者可连接该账号的全部资产。
-3. 执行 `docker compose --profile mcp up -d --build mcp`。默认地址为 `http://127.0.0.1:8081/mcp`，每个请求都要带 `Authorization: Bearer <MCP_TOKEN>`。MCP 客户端负责保存和转发初始化返回的 `Mcp-Session-Id`。
-4. 跨机器访问时，建议通过 HTTPS 反向代理转发到上述地址，保留认证头和 MCP 会话头，允许 GET、POST 和 DELETE。宿主机绑定可用 `MCP_BIND` 调整。服务面向服务器客户端，拒绝带 `Origin` 的浏览器请求。
+1. 用 `openssl rand -hex 32` 生成独立令牌，写入本地 `.env` 的 `MCP_TOKEN`。令牌至少 32 个字符，可用字母、数字和 `._~-`。配置无效时主服务会拒绝启动。
+2. 建议设置 `MCP_ASSET_IDS`，填写允许访问的资产 ID，以英文逗号分隔。可以通过已认证的[资产列表接口](api.md)获取 ID。留空时，令牌持有者可连接全部资产。
+3. 确保 Compose 把这两个变量传给 `awsl-remotex`，执行 `docker compose up -d awsl-remotex`。从源码构建时加上 `--build`。直接运行 Go 服务时需要先构建前端并在本机安装 Chromium 或 Chrome。
+4. 默认地址为 `http://127.0.0.1:8080/mcp`。每个请求都要带 `Authorization: Bearer <MCP_TOKEN>`。客户端负责保存和转发初始化返回的 `Mcp-Session-Id`。
+5. 跨机器访问时使用 HTTPS。反向代理要保留认证头和 MCP 会话头，允许 GET、POST 和 DELETE。服务拒绝带 `Origin` 的浏览器请求。若只在内网使用，请限制反向代理对 `/mcp` 的访问。
 
 例如，支持远程 MCP 的 [Codex 客户端](https://developers.openai.com/codex/mcp/)可在配置文件中使用以下内容，并将同一令牌通过客户端环境变量 `MCP_TOKEN` 提供给它。
 
 ```toml
 [mcp_servers.remotex]
-url = "http://127.0.0.1:8081/mcp"
+url = "http://127.0.0.1:8080/mcp"
 bearer_token_env_var = "MCP_TOKEN"
 ```
 
-Compose 将 `AUTH_USERNAME` 和 `AUTH_PASSWORD` 传给 MCP 容器，用于在 RemoteX 开启认证时登录。仅开启 OIDC 或代理 JWT 的部署暂不支持。关闭网页认证后，MCP 仍校验独立令牌。远端使用资产已有的认证配置，MCP 工具不会返回保存的密码、私钥或连接票据。需要交互登录的机器可能停留在登录画面。
+MCP 令牌独立于网页认证。使用密码、OIDC、代理 JWT 或关闭网页登录时都需要它。客户端无需提供网页登录密码。服务端直接读取已保存的资产，首次连接时才启动无头 Chromium 渲染远程桌面。远端使用资产已有的认证配置，MCP 工具不会返回保存的密码、私钥或连接票据。需要交互登录的机器可能停留在登录画面。
 
 ## 看画面并操作
 

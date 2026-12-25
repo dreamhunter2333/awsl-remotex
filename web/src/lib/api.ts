@@ -74,7 +74,7 @@ export interface ConnectionTest {
   message: string
 }
 
-const sessionKey = "awsl-remotex.jwt"
+export const sessionKey = "awsl-remotex.jwt"
 const oidcKey = "awsl-remotex.oidc"
 const providerKey = "awsl-remotex.oidc-provider"
 const pauseAutoLoginKey = "awsl-remotex.pause-auto-login"
@@ -175,8 +175,8 @@ export function completeOIDC() {
 
 export const api = {
   authStatus: (signal?: AbortSignal) => request<AuthStatus>("/api/auth/status", { signal }),
-  login: async (username: string, password: string, signal?: AbortSignal) => {
-    await signIn("/api/auth/login", { username, password }, signal)
+  login: async (username: string, password: string) => {
+    await signIn("/api/auth/login", { username, password })
     writeLocalStorage(providerKey, null)
   },
   autoLoginPaused: () => sessionStorage.getItem(pauseAutoLoginKey) === "1",

@@ -4,6 +4,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
+    init: true
+    shm_size: 256mb
     ports:
       - "8080:8080"
     volumes:
@@ -12,6 +14,8 @@ services:
       - path: .env.oidc
         required: false
     environment:
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      MCP_ASSET_IDS: ${MCP_ASSET_IDS:-}
       AUTH_USERNAME: ${AUTH_USERNAME:-admin}
       AUTH_SESSION_TTL: ${AUTH_SESSION_TTL:-8h}
       AUTH_PASSWORD: ${AUTH_PASSWORD:-}
@@ -27,24 +31,6 @@ services:
       SESSION_IDLE_TIMEOUT: ${SESSION_IDLE_TIMEOUT:-24h}
     depends_on:
       - guacamole
-    restart: unless-stopped
-
-  mcp:
-    profiles: ["mcp"]
-    build:
-      context: .
-      dockerfile: mcp/Dockerfile
-    init: true
-    shm_size: 256mb
-    ports:
-      - "${MCP_BIND:-127.0.0.1:8081}:8081"
-    environment:
-      MCP_TOKEN: ${MCP_TOKEN:-}
-      MCP_ASSET_IDS: ${MCP_ASSET_IDS:-}
-      AWSL_REMOTEX_URL: http://awsl-remotex:8080
-      AWSL_REMOTEX_USERNAME: ${AUTH_USERNAME:-admin}
-      AWSL_REMOTEX_PASSWORD: ${AUTH_PASSWORD:-}
-    depends_on: [awsl-remotex]
     restart: unless-stopped
 
   guacd:

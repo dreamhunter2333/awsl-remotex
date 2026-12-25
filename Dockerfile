@@ -1,6 +1,6 @@
 FROM alpine:3.23
 ARG TARGETARCH
-RUN addgroup -S awsl && adduser -S -G awsl awsl
+RUN apk add --no-cache chromium && addgroup -S awsl && adduser -S -G awsl awsl
 WORKDIR /app
 COPY dist/awsl-remotex-linux-${TARGETARCH} /usr/local/bin/awsl-remotex
 COPY web/dist ./web

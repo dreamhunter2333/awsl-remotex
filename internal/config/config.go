@@ -13,6 +13,8 @@ import (
 )
 
 type Config struct {
+	MCPToken            string
+	MCPAssetIDs         string
 	Address             string
 	DatabasePath        string
 	WebDirectory        string
@@ -55,6 +57,8 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	return Config{
+		MCPToken:            os.Getenv("MCP_TOKEN"),
+		MCPAssetIDs:         os.Getenv("MCP_ASSET_IDS"),
 		Address:             value("ADDR", ":8080"),
 		DatabasePath:        value("DATABASE_PATH", "data/awsl-remotex.db"),
 		WebDirectory:        value("WEB_DIR", "web/dist"),

@@ -1,20 +1,18 @@
 import type { Client } from "guacamole-common-js"
-import { api, type Asset } from "../web/src/lib/api"
+import { api, sessionKey, type Asset, type ConnectionTicket } from "./api"
 import {
   authenticateGuacamole, buildGuacamoleConnectData, classifyGuacamoleFailure,
   readGuacamoleTicket, revokeGuacamoleSession,
-} from "../web/src/lib/guacamole-connection"
-import { sendKeyCombination } from "../web/src/lib/guacamole-keys"
-import { assertGuacamoleSDK } from "../web/src/lib/guacamole-sdk"
-import { parseShortcut } from "../web/src/lib/shortcuts"
+} from "./guacamole-connection"
+import { sendKeyCombination } from "./guacamole-keys"
+import { assertGuacamoleSDK } from "./guacamole-sdk"
+import { parseShortcut } from "./shortcuts"
 
 const sdk = assertGuacamoleSDK(window.Guacamole)
 const sessions = new Map<string, Session>()
 const revocations = new Set<Promise<void>>()
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-let idleMs: number
-let loggedIn = false
-let allowed: string[]
+let idleMs = 900_000
 
 interface Session {
   client: Client
@@ -25,24 +23,9 @@ interface Session {
   cursorImage?: HTMLCanvasElement
 }
 
-export async function login(options: { username: string; password: string; assets: string[] }) {
-  allowed = options.assets
-  const status = await api.authStatus(AbortSignal.timeout(10_000))
-  idleMs = Math.min(status.sessionIdleSeconds * 1000, 900_000)
-  if (!status.required) return
-  if (!status.password || !options.password) throw new Error("RemoteX password login required")
-  await api.login(options.username, options.password, AbortSignal.timeout(10_000))
-  loggedIn = true
-}
-
-function permitted(id: string) {
-  return !allowed.length || allowed.includes(id)
-}
-
-export async function listAssets() {
-  const assets = await api.listAssets(AbortSignal.timeout(10_000))
-  return assets.filter(asset => permitted(asset.id)).map(({ id, name, group, protocol, credentialConfigured }) =>
-    ({ id, name, group, protocol, credentialConfigured }))
+function initialize(token: string, timeout: number) {
+  if (token) sessionStorage.setItem(sessionKey, token)
+  idleMs = Math.min(timeout, idleMs)
 }
 
 function info(sessionId: string, { client, asset, position, cursorImage }: Session) {
@@ -55,11 +38,11 @@ function info(sessionId: string, { client, asset, position, cursorImage }: Sessi
   return { sessionId, assetId: asset.id, name: asset.name, protocol: asset.protocol, width, height, cursor }
 }
 
-export function listSessions() {
+function listSessions() {
   return Array.from(sessions, ([id, session]) => info(id, session))
 }
 
-export async function disconnect(id: string) {
+async function disconnect(id: string) {
   const session = sessions.get(id)
   if (!session) return { disconnected: false }
   sessions.delete(id)
@@ -80,20 +63,17 @@ setInterval(() => {
   }
 }, 1000)
 
-export async function close() {
+async function close() {
   await Promise.all([...sessions.keys()].map(disconnect))
   await Promise.all(revocations)
-  if (loggedIn) await api.logout()
 }
 
-export async function connect({ assetId, width, height, sessionId }: {
-  assetId: string; width: number; height: number; sessionId: string
+async function connect({ ticket, sessionId, width = 1280, height = 800 }: {
+  ticket: ConnectionTicket; sessionId: string; width?: number; height?: number
 }) {
-  if (!permitted(assetId)) throw new Error("Asset not available")
   if (sessions.size >= 8) throw new Error("Disconnect a session first")
   const signal = AbortSignal.timeout(25_000)
-  const ticket = await api.connectAsset(assetId, "dark", signal)
-  if (ticket.asset?.id !== assetId) throw new Error("Invalid asset ticket")
+  if (!ticket.asset) throw new Error("Invalid asset ticket")
   const asset = ticket.asset
   const auth = await authenticateGuacamole(readGuacamoleTicket(ticket.url), signal)
   const tunnel = new sdk.WebSocketTunnel("/guacamole/websocket-tunnel")
@@ -176,7 +156,7 @@ function drawPointer(canvas: HTMLCanvasElement, session: Session, cursor: NonNul
   ctx.fill(arrow)
 }
 
-export async function screenshot(id: string, waitMs: number, showCursor = true) {
+async function screenshot(id: string, waitMs = 300, showCursor = true) {
   active(id)
   await delay(waitMs)
   const session = active(id)
@@ -188,13 +168,13 @@ export async function screenshot(id: string, waitMs: number, showCursor = true) 
   return { ...result, image }
 }
 
-export function key(id: string, chord: string) {
+function key(id: string, chord: string) {
   const shortcut = parseShortcut(chord)
   if (!shortcut || !shortcut.keys.every(Number.isInteger)) throw new Error("Unsupported key")
   sendKeyCombination(active(id).client, shortcut.keys)
 }
 
-export function typeText(id: string, text: string) {
+function typeText(id: string, text: string) {
   const { client } = active(id)
   for (const char of text.replace(/\r\n?/g, "\n")) {
     const code = char.codePointAt(0)!
@@ -205,8 +185,8 @@ export function typeText(id: string, text: string) {
 
 type Point = { x: number; y: number }
 
-export function mouse({ sessionId, x, y, action, to, button, steps }: Point & {
-  sessionId: string; action: string; to?: Point; button: "left" | "right" | "middle"; steps: number
+function mouse({ sessionId, x, y, action, to, button = "left", steps = 3 }: Point & {
+  sessionId: string; action: string; to?: Point; button?: "left" | "right" | "middle"; steps?: number
 }) {
   const session = active(sessionId)
   const { client, asset } = session
@@ -238,3 +218,42 @@ export function mouse({ sessionId, x, y, action, to, button, steps }: Point & {
     send()
   }
 }
+
+type Screen = { sessionId: string; waitMs?: number; showCursor?: boolean }
+
+const tools = {
+  connect,
+  list_sessions: listSessions,
+  disconnect: ({ sessionId }: Screen) => disconnect(sessionId),
+  screenshot: ({ sessionId, waitMs, showCursor }: Screen) => screenshot(sessionId, waitMs, showCursor),
+  mouse(input: Screen & Parameters<typeof mouse>[0]) {
+    mouse(input)
+    return screenshot(input.sessionId, input.waitMs)
+  },
+  press_key({ sessionId, key: chord, waitMs }: Screen & { key: string }) {
+    key(sessionId, chord)
+    return screenshot(sessionId, waitMs)
+  },
+  type_text({ sessionId, text, waitMs }: Screen & { text: string }) {
+    typeText(sessionId, text)
+    return screenshot(sessionId, waitMs)
+  },
+}
+
+async function run<K extends keyof typeof tools>(name: K, input: Parameters<typeof tools[K]>[0]) {
+  try {
+    const tool = tools[name] as (args: typeof input) => ReturnType<typeof tools[K]>
+    const result = await tool(input)
+    if ("image" in result) {
+      const { image, ...info } = result
+      return { text: JSON.stringify(info), image }
+    }
+    return { text: JSON.stringify(result) }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ""
+    const safe = /^(Disconnect a session first|Session unavailable|Frame unavailable|Unsupported key|Outside the screen|Drag requires a destination|authentication|forbidden|dns|certificate|security|timeout|busy|conflict|upstream|disconnected)$/
+    return { error: safe.test(message) ? message : "Remote operation failed. Check the asset or reconnect to MCP." }
+  }
+}
+
+Object.assign(window, { remote: { initialize, run, close } })

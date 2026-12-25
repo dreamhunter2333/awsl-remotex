@@ -14,7 +14,7 @@
 - 重连、断开、全屏、软键盘及自定义快捷键
 - 响应式布局、可安装 PWA、自动更新和中英文界面
 - 可选的应用登录认证与 SQLite 本地存储
-- 可选的[网络 MCP 服务](docs/mcp.md)，可独立连接已保存的机器、截图、移动指针并操作键鼠
+- 服务端内置的[网络 MCP 接口](docs/mcp.md)，可独立连接已保存的机器、截图、移动指针并操作键鼠
 
 Awsl RemoteX 只专注远程控制，不包含录制回放、审批流、命令审计或内网网页代理。
 
@@ -26,6 +26,8 @@ Awsl RemoteX 只专注远程控制，不包含录制回放、审批流、命令�
 services:
   awsl-remotex:
     image: ghcr.io/dreamhunter2333/awsl-remotex:latest
+    init: true
+    shm_size: 256mb
     ports:
       - "8080:8080"
     volumes:
@@ -34,6 +36,8 @@ services:
       - path: .env.oidc
         required: false
     environment:
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      MCP_ASSET_IDS: ${MCP_ASSET_IDS:-}
       AUTH_USERNAME: ${AUTH_USERNAME:-admin}
       AUTH_PASSWORD: ${AUTH_PASSWORD:-}
       PROXY_JWT_AUTH_ENABLED: ${PROXY_JWT_AUTH_ENABLED:-false}

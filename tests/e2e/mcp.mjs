@@ -1,15 +1,15 @@
 import assert from "node:assert/strict"
 import { mkdir, writeFile } from "node:fs/promises"
 import { setTimeout as delay } from "node:timers/promises"
-import { chromium } from "playwright"
+import { chromium } from "@playwright/test"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 
-const url = new URL("http://127.0.0.1:8081/mcp")
+const base = "http://app:8080"
+const url = new URL("/mcp", base)
 const headers = { Authorization: "Bearer " + process.env.MCP_TOKEN }
 const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers } })
 const client = new Client({ name: "remotex-e2e", version: "1" })
-const base = process.env.AWSL_REMOTEX_URL
 
 async function post(path, input, token) {
   const response = await fetch(base + path, {
@@ -32,7 +32,7 @@ async function call(name, args) {
 async function capture(page, sessionId, filename, point, showCursor = true) {
   const { image, cursor } = await call("screenshot", { sessionId, showCursor, waitMs: 1000 })
   assert.equal(image.mimeType, "image/png")
-  await writeFile("/tmp/screens/" + filename + ".png", Buffer.from(image.data, "base64"))
+  await writeFile("/artifacts/screens/" + filename + ".png", Buffer.from(image.data, "base64"))
   assert.equal(cursor.x, point.x)
   assert.equal(cursor.y, point.y)
   const ring = await page.evaluate(async ({ data, x, y }) => {
@@ -71,6 +71,7 @@ async function testPointer(protocol, token, page) {
     username: protocol === "vnc" ? "" : "fixture",
     password: protocol === "vnc" ? "fixture" : "fixture-password",
   }, token)
+  assert.ok((await call("list_assets", {})).some(item => item.id === asset.id))
   const { sessionId } = await call("connect", { assetId: asset.id, width: 960, height: 600 })
   try {
     await desktop(protocol, { presses: 0, releases: 0 })
@@ -94,13 +95,17 @@ async function testPointer(protocol, token, page) {
   }
 }
 
-await mkdir("/tmp/screens", { recursive: true })
+await mkdir("/artifacts/screens", { recursive: true })
+assert.equal((await fetch("http://open-app:8080/mcp")).status, 404)
 assert.equal((await fetch(url)).status, 401)
+assert.equal((await fetch(url, { headers: { ...headers, Origin: base } })).status, 403)
 await client.connect(transport)
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
   const { token } = await post("/api/auth/login", { username: "e2e", password: "fixture-app-password" })
+  assert.equal((await fetch(url, { headers: { Authorization: "Bearer " + token } })).status, 401)
+  assert.equal((await fetch(base + "/api/assets", { headers })).status, 401)
   for (const protocol of ["rdp", "vnc"]) await testPointer(protocol, token, page)
   assert.deepEqual(await call("list_sessions", {}), [])
 } finally {
