@@ -74,7 +74,7 @@ export interface ConnectionTest {
   message: string
 }
 
-export const sessionKey = "awsl-remotex.jwt"
+const sessionKey = "awsl-remotex.jwt"
 const oidcKey = "awsl-remotex.oidc"
 const providerKey = "awsl-remotex.oidc-provider"
 const pauseAutoLoginKey = "awsl-remotex.pause-auto-login"

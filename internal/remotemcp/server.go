@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -15,11 +16,11 @@ import (
 
 	"github.com/dreamhunter2333/awsl-remotex/internal/assets"
 	"github.com/dreamhunter2333/awsl-remotex/internal/auth"
-	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type Config struct {
+	Upstream        *url.URL
 	Token, AssetIDs string
 	Assets          *assets.Service
 	Auth            *auth.Gate
@@ -27,13 +28,14 @@ type Config struct {
 }
 
 type client struct {
-	config  Config
-	allowed map[string]bool
-	mu      sync.Mutex
-	closed  bool
-	page    context.Context
-	stop    func()
-	origin  string
+	connections sync.Map
+	config      Config
+	allowed     map[string]bool
+	mu          sync.Mutex
+	closed      bool
+	page        context.Context
+	stop        func()
+	origin      string
 }
 
 type serverKey struct{}
@@ -143,8 +145,9 @@ func (c *client) run(ctx context.Context, name string, args map[string]any) (*mc
 				return nil, nil, errors.New("Unable to start RemoteX renderer. Check Chromium and the web build")
 			}
 		}
-		args["ticket"] = ticket
-		args["sessionId"] = uuid.NewString()
+		if err := c.authorize(ctx, ticket, args); err != nil {
+			return nil, nil, errors.New("Guacamole authentication failed")
+		}
 	case "list_sessions":
 		if c.page == nil {
 			return textResult("[]"), nil, nil
@@ -154,6 +157,9 @@ func (c *client) run(ctx context.Context, name string, args map[string]any) (*mc
 		return nil, nil, errors.New("Session unavailable")
 	}
 	result, err := c.evaluate(name, args)
+	if name == "connect" && err != nil {
+		c.disconnect(args["sessionId"].(string))
+	}
 	return result, nil, err
 }
 

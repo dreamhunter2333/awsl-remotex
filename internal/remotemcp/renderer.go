@@ -13,40 +13,44 @@ import (
 )
 
 func (c *client) open() error {
-	opts := chromedp.DefaultExecAllocatorOptions[:]
-	if _, err := os.Stat("/.dockerenv"); err == nil {
+	opts := append(chromedp.DefaultExecAllocatorOptions[:],
+		chromedp.NoInheritEnv,
+		chromedp.Env("HOME="+os.Getenv("HOME"), "PATH="+os.Getenv("PATH")),
+		chromedp.Flag("no-proxy-server", true),
+	)
+	if os.Getenv("MCP_CHROMIUM_NO_SANDBOX") == "1" {
 		opts = append(opts, chromedp.NoSandbox)
 	}
-	allocator, release := chromedp.NewExecAllocator(context.Background(), append(opts, chromedp.Flag("no-proxy-server", true))...)
+	allocator, release := chromedp.NewExecAllocator(context.Background(), opts...)
 	page, cancel := chromedp.NewContext(allocator)
-	var token string
 	stop := func() {
-		if token != "" {
-			c.config.Auth.RevokeSession(token)
-		}
+		c.disconnectAll()
 		cancel()
 		release()
+		c.page = nil
 	}
 	timer := time.AfterFunc(15*time.Second, release)
 	defer timer.Stop()
-	if _, err := chromedp.Run(page, chromedp.Navigate(c.origin+"/mcp-renderer.html")); err != nil {
-		stop()
-		return err
-	}
-	if c.config.Auth.Required() {
-		var err error
-		token, err = c.config.Auth.IssueSession("mcp", time.Time{})
-		if err != nil {
-			stop()
-			return err
-		}
-	}
-	init := fmt.Sprintf("window.remote.initialize(%q,%d)", token, c.config.IdleTimeout.Milliseconds())
-	if _, err := chromedp.Run(page, chromedp.Evaluate[chromedp.Void](init)); err != nil {
+	err := chromedp.Do(page,
+		chromedp.Navigate(c.origin+"/mcp-renderer.html"),
+		chromedp.ExposeFunc("disconnectRemote", func(_ context.Context, id string) (chromedp.Void, error) {
+			c.disconnect(id)
+			return chromedp.Void{}, nil
+		}),
+		chromedp.Evaluate[chromedp.Void](fmt.Sprintf("window.remote.initialize(%d)", c.config.IdleTimeout.Milliseconds())),
+	)
+	if err != nil {
 		stop()
 		return err
 	}
 	c.page, c.stop = page, stop
+	context.AfterFunc(page, func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.page == page {
+			stop()
+		}
+	})
 	return nil
 }
 
@@ -67,7 +71,6 @@ func (c *client) evaluate(name string, args map[string]any) (*mcp.CallToolResult
 	output, err := chromedp.Run(ctx, chromedp.Evaluate[frame](js, chromedp.EvalAwaitPromise))
 	if err != nil {
 		c.stop()
-		c.page = nil
 		return nil, errors.New("Renderer unavailable. Reconnect to the machine")
 	}
 	if output.Error != "" {
@@ -87,8 +90,5 @@ func (c *client) close() {
 	if c.page == nil {
 		return
 	}
-	defer c.stop()
-	ctx, cancel := context.WithTimeout(c.page, 5*time.Second)
-	defer cancel()
-	chromedp.Run(ctx, chromedp.Evaluate[chromedp.Void]("window.remote.close()", chromedp.EvalAwaitPromise))
+	c.stop()
 }

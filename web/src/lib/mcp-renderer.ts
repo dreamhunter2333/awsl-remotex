@@ -1,30 +1,25 @@
 import type { Client } from "guacamole-common-js"
-import { api, sessionKey, type Asset, type ConnectionTicket } from "./api"
-import {
-  authenticateGuacamole, buildGuacamoleConnectData, classifyGuacamoleFailure,
-  readGuacamoleTicket, revokeGuacamoleSession,
-} from "./guacamole-connection"
+import type { Asset } from "./api"
+import { buildGuacamoleConnectData, classifyGuacamoleFailure, type GuacamoleAuthResponse } from "./guacamole-connection"
 import { sendKeyCombination } from "./guacamole-keys"
 import { assertGuacamoleSDK } from "./guacamole-sdk"
 import { parseShortcut } from "./shortcuts"
 
 const sdk = assertGuacamoleSDK(window.Guacamole)
 const sessions = new Map<string, Session>()
-const revocations = new Set<Promise<void>>()
+declare function disconnectRemote(id: string): Promise<void>
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 let idleMs = 900_000
 
 interface Session {
   client: Client
   asset: Asset
-  token: string
   activity: number
   position?: "remote" | "input"
   cursorImage?: HTMLCanvasElement
 }
 
-function initialize(token: string, timeout: number) {
-  if (token) sessionStorage.setItem(sessionKey, token)
+function initialize(timeout: number) {
   idleMs = Math.min(timeout, idleMs)
 }
 
@@ -46,14 +41,8 @@ async function disconnect(id: string) {
   const session = sessions.get(id)
   if (!session) return { disconnected: false }
   sessions.delete(id)
-  const revocation = revokeGuacamoleSession(session.token)
-  revocations.add(revocation)
-  try {
-    session.client.disconnect()
-  } finally {
-    await revocation
-    revocations.delete(revocation)
-  }
+  session.client.disconnect()
+  await disconnectRemote(id)
   return { disconnected: true }
 }
 
@@ -63,22 +52,14 @@ setInterval(() => {
   }
 }, 1000)
 
-async function close() {
-  await Promise.all([...sessions.keys()].map(disconnect))
-  await Promise.all(revocations)
-}
-
-async function connect({ ticket, sessionId, width = 1280, height = 800 }: {
-  ticket: ConnectionTicket; sessionId: string; width?: number; height?: number
+async function connect({ asset, auth, tunnelTicket, sessionId, width = 1280, height = 800 }: {
+  asset: Asset; auth: GuacamoleAuthResponse; tunnelTicket?: string; sessionId: string; width?: number; height?: number
 }) {
   if (sessions.size >= 8) throw new Error("Disconnect a session first")
   const signal = AbortSignal.timeout(25_000)
-  if (!ticket.asset) throw new Error("Invalid asset ticket")
-  const asset = ticket.asset
-  const auth = await authenticateGuacamole(readGuacamoleTicket(ticket.url), signal)
   const tunnel = new sdk.WebSocketTunnel("/guacamole/websocket-tunnel")
   const client = new sdk.Client(tunnel)
-  const session: Session = { client, asset, token: auth.authToken, activity: Date.now() }
+  const session: Session = { client, asset, activity: Date.now() }
   const handle = tunnel.oninstruction!
   tunnel.oninstruction = (opcode, args) => {
     handle(opcode, args)
@@ -92,7 +73,6 @@ async function connect({ ticket, sessionId, width = 1280, height = 800 }: {
   }
   sessions.set(sessionId, session)
   try {
-    const tunnelTicket = await api.tunnelTicket(signal)
     await new Promise<void>((resolve, reject) => {
       const ended = (reason: string) => {
         reject(new Error(reason))
@@ -256,4 +236,4 @@ async function run<K extends keyof typeof tools>(name: K, input: Parameters<type
   }
 }
 
-Object.assign(window, { remote: { initialize, run, close } })
+Object.assign(window, { remote: { initialize, run } })

@@ -85,7 +85,11 @@ func (gate *Gate) IssueSession(subject string, limit time.Time) (string, error) 
 }
 
 func (gate *Gate) IssueTunnel(request *http.Request) (string, error) {
-	session := gate.activeSession(request)
+	return gate.IssueTunnelForSession(bearer(request))
+}
+
+func (gate *Gate) IssueTunnelForSession(token string) (string, error) {
+	session := gate.activeSession(token)
 	if session == nil {
 		return "", nil
 	}
@@ -164,18 +168,18 @@ func (gate *Gate) verify(raw, audience string) *claims {
 }
 
 func (gate *Gate) Authenticated(request *http.Request) bool {
-	return !gate.Required() || gate.activeSession(request) != nil
+	return !gate.Required() || gate.activeSession(bearer(request)) != nil
 }
 
 func (gate *Gate) SessionExpiry(request *http.Request) time.Time {
-	if session := gate.activeSession(request); session != nil {
+	if session := gate.activeSession(bearer(request)); session != nil {
 		return session.ExpiresAt.Time
 	}
 	return time.Time{}
 }
 
-func (gate *Gate) activeSession(request *http.Request) *claims {
-	session := gate.verify(bearer(request), apiAudience)
+func (gate *Gate) activeSession(token string) *claims {
+	session := gate.verify(token, apiAudience)
 	if session == nil {
 		return nil
 	}

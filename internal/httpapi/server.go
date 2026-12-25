@@ -69,7 +69,7 @@ func New(store *database.Store, logger *slog.Logger, config Config) (http.Handle
 	}
 	mcp, err := remotemcp.New(remotemcp.Config{
 		Token: config.MCPToken, AssetIDs: config.MCPAssetIDs,
-		Assets: server.assets, Auth: server.auth, IdleTimeout: server.sessionIdleTimeout,
+		Assets: server.assets, Auth: server.auth, Upstream: upstream, IdleTimeout: server.sessionIdleTimeout,
 	})
 	if err != nil {
 		return nil, err
