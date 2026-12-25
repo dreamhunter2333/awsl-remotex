@@ -89,7 +89,6 @@ func (c *Client) authorize(ctx context.Context, ticket assets.ConnectionTicket, 
 
 func revoke(upstream *url.URL, token string) bool {
 	endpoint := upstream.JoinPath("guacamole/api/session")
-	endpoint.RawQuery = url.Values{"token": {token}}.Encode()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint.String(), nil)
