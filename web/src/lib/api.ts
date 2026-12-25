@@ -175,8 +175,8 @@ export function completeOIDC() {
 
 export const api = {
   authStatus: (signal?: AbortSignal) => request<AuthStatus>("/api/auth/status", { signal }),
-  login: async (username: string, password: string) => {
-    await signIn("/api/auth/login", { username, password })
+  login: async (username: string, password: string, signal?: AbortSignal) => {
+    await signIn("/api/auth/login", { username, password }, signal)
     writeLocalStorage(providerKey, null)
   },
   autoLoginPaused: () => sessionStorage.getItem(pauseAutoLoginKey) === "1",

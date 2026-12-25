@@ -11,7 +11,27 @@ x-app-health: &app-health
   retries: 60
 
 services:
+  mcp:
+    build:
+      context: ../..
+      dockerfile: mcp/Dockerfile
+    init: true
+    shm_size: 256mb
+    environment:
+      MCP_TOKEN: fixture-mcp-token-0123456789abcdef
+      AWSL_REMOTEX_URL: http://remotex:8080
+      AWSL_REMOTEX_USERNAME: e2e
+      AWSL_REMOTEX_PASSWORD: fixture-app-password
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/mcp').then(r => process.exit(r.status === 401 ? 0 : 1))"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+
   app:
+    networks:
+      default:
+        aliases: [remotex]
     image: ${E2E_APP_IMAGE}
     build:
       context: ../..
@@ -127,6 +147,8 @@ services:
 
   desktop:
     build: ./desktop
+    environment:
+      MCP_POINTER_TEST: ${MCP_POINTER_TEST:-0}
     init: true
     healthcheck:
       test:

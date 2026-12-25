@@ -25,6 +25,11 @@ class Fixture(BaseHTTPRequestHandler):
         return None
 
     def do_GET(self):
+        if self.path in ("/rdp/pointer", "/vnc/pointer"):
+            state = Path(f"/tmp/{self.path[1:4]}-pointer.json")
+            if not state.exists():
+                return self.reply(404)
+            return self.reply(200, state.read_bytes())
         if self.path == "/rdp":
             sesman = Path("/var/log/xrdp-sesman.log").read_text()
             xrdp = Path("/var/log/xrdp.log").read_text()

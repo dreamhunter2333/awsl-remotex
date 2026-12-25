@@ -18,7 +18,11 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  mcp-e2e:
+    uses: ./.github/workflows/mcp-e2e.yml
+
   publish:
+    needs: mcp-e2e
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

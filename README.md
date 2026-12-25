@@ -14,6 +14,7 @@ A focused browser workspace for SSH, RDP, and VNC. Assets live in one sidebar wh
 - Reconnect, disconnect, fullscreen, soft keyboard, and custom key combinations
 - Responsive layout, installable PWA, automatic updates, English and Chinese UI
 - Optional application authentication and local SQLite storage
+- Optional [HTTP MCP service](docs/mcp.md) for independent remote sessions, screenshots, pointer movement, and keyboard input
 
 Awsl RemoteX intentionally does not include recording, playback, approval workflows, command auditing, or an internal web proxy.
 

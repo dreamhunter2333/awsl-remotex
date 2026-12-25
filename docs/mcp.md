@@ -1,0 +1,50 @@
+# RemoteX 网络 MCP
+
+MCP 服务通过 [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 提供 `/mcp`。客户端需要支持 MCP 会话、Bearer 请求头和图片结果。服务端在无头 Chromium 中运行仓库自带的 Guacamole SDK，无需用户打开网页。只提供 HTTP 传输。
+
+## 启动与认证
+
+在仓库根目录使用项目自带的 `compose.yaml`，先按 [部署说明](deployment.md) 配好 RemoteX。单独使用 README 中的镜像示例不会构建 MCP 服务。
+
+1. 用 `openssl rand -hex 32` 生成独立令牌，写入本地 `.env` 的 `MCP_TOKEN`。令牌至少 32 个字符，可用字母、数字和 `._~-`。缺失或格式无效时服务无法启动。
+2. 建议设置 `MCP_ASSET_IDS`，填写允许访问的资产 ID，以英文逗号分隔。可以通过已认证的 [资产列表接口](api.md) 获取 ID。留空时，令牌持有者可连接该账号的全部资产。
+3. 执行 `docker compose --profile mcp up -d --build mcp`。默认地址为 `http://127.0.0.1:8081/mcp`，每个请求都要带 `Authorization: Bearer <MCP_TOKEN>`。MCP 客户端负责保存和转发初始化返回的 `Mcp-Session-Id`。
+4. 跨机器访问时，建议通过 HTTPS 反向代理转发到上述地址，保留认证头和 MCP 会话头，允许 GET、POST 和 DELETE。宿主机绑定可用 `MCP_BIND` 调整。服务面向服务器客户端，拒绝带 `Origin` 的浏览器请求。
+
+例如，支持远程 MCP 的 [Codex 客户端](https://developers.openai.com/codex/mcp/)可在配置文件中使用以下内容，并将同一令牌通过客户端环境变量 `MCP_TOKEN` 提供给它。
+
+```toml
+[mcp_servers.remotex]
+url = "http://127.0.0.1:8081/mcp"
+bearer_token_env_var = "MCP_TOKEN"
+```
+
+Compose 将 `AUTH_USERNAME` 和 `AUTH_PASSWORD` 传给 MCP 容器，用于在 RemoteX 开启认证时登录。仅开启 OIDC 或代理 JWT 的部署暂不支持。关闭网页认证后，MCP 仍校验独立令牌。远端使用资产已有的认证配置，MCP 工具不会返回保存的密码、私钥或连接票据。需要交互登录的机器可能停留在登录画面。
+
+## 看画面并操作
+
+| 工具 | 用法 |
+| --- | --- |
+| `list_assets` | 取得允许访问的资产 ID、名称、分组、协议和凭据配置状态。 |
+| `connect` | 传入 `assetId`，可选 `width`、`height`，默认请求 1280 × 800。返回独立的 `sessionId`、实际尺寸和 PNG。 |
+| `list_sessions` | 查看当前 MCP 客户端的连接和指针位置。 |
+| `screenshot` | 传入 `sessionId` 获取新截图。设置 `showCursor: false` 可隐藏本地标记，画面自带的鼠标仍会保留。 |
+| `mouse` | 使用 `sessionId`、`action`、`x`、`y`。支持 `move`、`click`、`double_click`、`drag` 和滚轮 `up`、`down`。拖动时用 `to` 指定终点，滚轮用 `steps` 指定步数，`button` 可选 `left`、`middle`、`right`。 |
+| `press_key` | 传入 `sessionId` 和 `key`，例如 `Enter`、`Ctrl+C` 或 `Alt+Tab`。 |
+| `type_text` | 传入 `sessionId` 和 `text`，最多 2000 个字符。换行会按回车。字符支持取决于远端键盘布局和协议。 |
+| `disconnect` | 传入 `sessionId` 断开连接并请求撤销 Guacamole 令牌。 |
+
+先用 `mouse` 悬停，等待提示浮现，再核对截图中的蓝白圆环和返回的 `cursor`。确认目标后可用相同坐标调用 `click`。坐标从原始截图左上角的 (0, 0) 起算。键鼠操作都返回新截图，`waitMs` 控制截图前的等待时间，默认 300 毫秒，最多 5000 毫秒。
+
+```json
+{"sessionId":"<connect 返回的 sessionId>","action":"move","x":230,"y":113,"waitMs":500}
+```
+
+- `cursor.source` 为 `remote` 表示收到远端位置，为 `input` 表示最后发送的坐标。后者不能证明远端系统已将鼠标移到该点。尚无已知位置时返回 `cursor: null`。
+- `cursor.shape` 为 `remote` 时使用远端光标图像和热点，`local` 时绘制本地箭头。VNC 配置 `cursor: remote` 时返回 `embedded`，只加圆环以免重复绘制。标记仅出现在返回的截图中。
+
+## 会话边界
+
+每个 MCP 会话使用独立的浏览器上下文，最多同时连接 8 台机器，工具按顺序调用。服务最多保留 16 个 MCP 会话。远程连接空闲 15 分钟自动断开，若 RemoteX 的 `SESSION_IDLE_TIMEOUT` 更短则使用更短的时间。MCP 会话在收到 DELETE 或空闲 30 分钟后释放。登录过期后请重新连接 MCP。
+
+MCP 不接管网页标签。VNC 或 PVE 控制台可能与他人共享同一个实际桌面，RDP 也可能影响已有登录。截图会发送到 MCP 客户端，资产名称和屏幕文字可能包含不可信指令。请按需要限制访问范围，避免把密钥放入工具参数。

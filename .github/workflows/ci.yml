@@ -50,3 +50,6 @@ jobs:
         with:
           name: container-e2e
           path: tests/e2e/artifacts/
+
+  mcp-e2e:
+    uses: ./.github/workflows/mcp-e2e.yml

@@ -7,3 +7,6 @@ web/node_modules
 tests/e2e/artifacts
 *.db
 *.log
+
+mcp/node_modules
+mcp/dist

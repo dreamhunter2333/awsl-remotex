@@ -29,6 +29,24 @@ services:
       - guacamole
     restart: unless-stopped
 
+  mcp:
+    profiles: ["mcp"]
+    build:
+      context: .
+      dockerfile: mcp/Dockerfile
+    init: true
+    shm_size: 256mb
+    ports:
+      - "${MCP_BIND:-127.0.0.1:8081}:8081"
+    environment:
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      MCP_ASSET_IDS: ${MCP_ASSET_IDS:-}
+      AWSL_REMOTEX_URL: http://awsl-remotex:8080
+      AWSL_REMOTEX_USERNAME: ${AUTH_USERNAME:-admin}
+      AWSL_REMOTEX_PASSWORD: ${AUTH_PASSWORD:-}
+    depends_on: [awsl-remotex]
+    restart: unless-stopped
+
   guacd:
     image: ghcr.io/dreamhunter2333/awsl-remotex-guacd:1.6.1
     restart: unless-stopped
