@@ -84,13 +84,15 @@ services:
       test:
         - CMD-SHELL
         - >-
-          wget --no-check-certificate -qO /dev/null https://auth.remotex.test/.well-known/openid-configuration
+          curl --silent --head --fail-early --cacert /data/caddy/pki/authorities/local/root.crt
+          "https://{app,access,oidc,proxy-jwt}.remotex.test/" >/dev/null
+          && wget --no-check-certificate -qO /dev/null https://auth.remotex.test/.well-known/openid-configuration
           && wget --no-check-certificate -qO /dev/null https://auth.remotex.test/fixture-proxy-jwks
           && cp /data/caddy/pki/authorities/local/root.crt /test-ca/root.crt
           && chmod 644 /test-ca/root.crt
       interval: 2s
       timeout: 4s
-      retries: 30
+      retries: 60
     depends_on:
       - tinyauth
       - proxy-jwt-issuer
