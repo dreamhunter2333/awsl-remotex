@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from "node:crypto"
-import { createServer } from "node:http"
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { resolve } from "node:path"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js"
@@ -141,26 +141,29 @@ function registerTools(server: McpServer) {
   }
 }
 
-async function createTransport() {
+async function initialize(req: IncomingMessage, res: ServerResponse) {
+  if (clients.size >= 16) return res.writeHead(503).end()
+  const id = randomUUID()
   const server = new McpServer({ name: "awsl-remotex", version: "1.0.0" })
   const cleanup = registerTools(server)
   const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: randomUUID,
-    onsessioninitialized: id => {
-      const idle = setTimeout(() => void transport.close(), 30 * 60_000)
-      clients.set(id, { transport, idle })
-    },
+    sessionIdGenerator: () => id,
     enableJsonResponse: true,
     maxRequestBodySize: 64 * 1024,
   })
-  server.server.onclose = () => {
-    if (!transport.sessionId) return
-    clearTimeout(clients.get(transport.sessionId)?.idle)
-    clients.delete(transport.sessionId)
+  const idle = setTimeout(() => void transport.close(), 30 * 60_000)
+  clients.set(id, { transport, idle })
+  transport.onclose = () => {
+    clearTimeout(idle)
+    clients.delete(id)
     void cleanup().catch(() => {})
   }
-  await server.connect(transport)
-  return transport
+  try {
+    await server.connect(transport)
+    await transport.handleRequest(req, res)
+  } finally {
+    if (!transport.sessionId || res.statusCode !== 200 || !res.writableEnded) await transport.close()
+  }
 }
 
 const http = createServer(async (req, res) => {
@@ -181,10 +184,7 @@ const http = createServer(async (req, res) => {
       return
     }
     if (req.method !== "POST") return res.writeHead(400).end()
-    if (clients.size >= 16) return res.writeHead(503).end()
-    const transport = await createTransport()
-    await transport.handleRequest(req, res)
-    if (!transport.sessionId) await transport.close()
+    await initialize(req, res)
   } catch {
     if (!res.headersSent) res.writeHead(500)
     res.end()
@@ -192,3 +192,9 @@ const http = createServer(async (req, res) => {
 })
 
 http.listen(Number(env.MCP_PORT || 8081), env.MCP_HOST || "127.0.0.1")
+
+browser.on("disconnected", () => {
+  http.close()
+  http.closeAllConnections()
+  for (const { transport } of clients.values()) void transport.close()
+})
