@@ -39,7 +39,9 @@ make e2e
 
 GitHub Actions 的 `container-e2e` 任务会运行同一入口，每个用例执行两次。脚本退出时清理测试容器和数据卷，并在 `tests/e2e/artifacts/` 保留 Playwright 报告、失败追踪和 Compose 日志。也可通过 `E2E_ARTIFACTS_DIR` 指定绝对路径。
 
-`--mcp` 会启动独立的 Compose 项目，通过主服务的 `/mcp` 连接 xrdp 和 x11vnc。测试根据远端桌面收到的事件核对移动、单击和拖拽，检查截图中的指针，并保存带标记和隐藏标记的 PNG。GitHub Actions 的 `mcp-e2e` 会在 PR、主分支推送和版本镜像发布前运行。下载同名构件即可查看截图和容器日志。
+`--mcp` 在独立的 Compose 项目中通过主服务的 `/mcp` 连接 OpenSSH、xrdp 和 x11vnc。测试核对 SSH 命令的实际输出，以及两种桌面收到的悬停、单击、双击、右键、中键、滚轮、拖拽、按键、快捷键和文本。VNC 测试还使用透明光标，检查截图中的本地箭头及远端光标恢复。每种协议的 GIF 由 MCP 返回的真实截图按操作顺序合成，帧间隔为演示设置。GIF 和 PNG 保存在构件的 `screens/` 目录。
+
+GitHub Actions 的 `mcp-e2e` 会在 PR、主分支推送和版本镜像发布前运行。下载同名构件即可查看截图和容器日志。
 
 ## Running locally / 本地运行
 

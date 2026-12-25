@@ -25,6 +25,11 @@ class Fixture(BaseHTTPRequestHandler):
         return None
 
     def do_GET(self):
+        if self.path == "/ssh/result":
+            result = Path("/tmp/ssh-result")
+            if not result.is_file():
+                return self.reply(404)
+            return self.reply(200, dumps({"text": result.read_text()}).encode())
         if self.path in ("/rdp/pointer", "/vnc/pointer"):
             state = Path(f"/tmp/{self.path[1:4]}-pointer.json")
             if not state.exists():

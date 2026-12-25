@@ -1,4 +1,4 @@
-name: MCP desktop tests
+name: MCP remote control tests
 
 on:
   workflow_call:
@@ -7,12 +7,13 @@ permissions:
   contents: read
 
 jobs:
-  pointer:
+  controls:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: ./tests/e2e/run.sh --mcp
+      - name: Verify SSH, RDP and VNC controls and record GIFs
+        run: ./tests/e2e/run.sh --mcp
       - uses: actions/upload-artifact@v7
         if: always()
         with:

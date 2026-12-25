@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { mkdir, writeFile } from "node:fs/promises"
 import { setTimeout as delay } from "node:timers/promises"
-import { chromium } from "@playwright/test"
+import gifenc from "gifenc"
+import { PNG } from "pngjs"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 
@@ -29,70 +30,141 @@ async function call(name, args) {
   return info
 }
 
-async function capture(page, sessionId, filename, point, showCursor = true) {
-  const { image, cursor } = await call("screenshot", { sessionId, showCursor, waitMs: 1000 })
+function frame(gif, image, duration = 850) {
   assert.equal(image.mimeType, "image/png")
-  await writeFile("/artifacts/screens/" + filename + ".png", Buffer.from(image.data, "base64"))
-  assert.equal(cursor.x, point.x)
-  assert.equal(cursor.y, point.y)
-  const ring = await page.evaluate(async ({ data, x, y }) => {
-    const img = new Image()
-    img.src = "data:image/png;base64," + data
-    await img.decode()
-    if (img.width !== 960 || img.height !== 600) throw new Error("Unexpected desktop size")
-    const ctx = new OffscreenCanvas(32, 32).getContext("2d")
-    ctx.drawImage(img, 16 - x, 16 - y)
-    const pixels = ctx.getImageData(0, 0, 32, 32).data
-    let blue = 0
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] === 0 && pixels[i + 1] === 100 && pixels[i + 2] === 237) blue++
-    }
-    return blue > 30
-  }, { data: image.data, ...point })
-  assert.equal(ring, showCursor, filename + " cursor overlay")
+  const { width, height, data } = PNG.sync.read(Buffer.from(image.data, "base64"))
+  assert.deepEqual([width, height], [960, 600])
+  const palette = gifenc.quantize(data, 256)
+  gif.writeFrame(gifenc.applyPalette(data, palette), width, height, { palette, delay: duration })
+  return data
 }
 
-async function desktop(protocol, expected) {
+async function saveGif(gif, protocol) {
+  gif.finish()
+  await writeFile("/artifacts/screens/" + protocol + ".gif", gif.bytes())
+}
+
+function checkPointer(pixels, { x, y }, visible, local) {
+  let blue = 0
+  let black = 0
+  for (let dy = -16; dy <= 16; dy++) {
+    for (let dx = -16; dx <= 16; dx++) {
+      const i = ((y + dy) * 960 + x + dx) * 4
+      if (pixels[i] === 0 && pixels[i + 1] === 100 && pixels[i + 2] === 237) blue++
+      if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 60) black++
+    }
+  }
+  assert.equal(blue > 30, visible, "cursor ring")
+  if (local) assert.equal(black > 30, visible, "local arrow")
+}
+
+async function waitForRemote(path, expected) {
   let actual
   for (let i = 0; i < 60; i++) {
-    const response = await fetch("http://desktop:8000/" + protocol + "/pointer")
+    const response = await fetch("http://desktop:8000/" + path)
     if (response.ok) {
       actual = await response.json()
       if (Object.entries(expected).every(([key, value]) => actual[key] === value)) return actual
     }
     await delay(150)
   }
-  assert.fail(protocol + " desktop: " + JSON.stringify({ actual, expected }))
+  assert.fail(path + ": " + JSON.stringify({ actual, expected }))
 }
 
-async function testPointer(protocol, token, page) {
+async function connect(protocol, token) {
   const asset = await post("/api/assets", {
-    name: protocol + " pointer", host: "desktop", protocol, credentialType: "password",
+    name: protocol + " controls", host: "desktop", protocol, credentialType: "password",
     username: protocol === "vnc" ? "" : "fixture",
     password: protocol === "vnc" ? "fixture" : "fixture-password",
   }, token)
   assert.ok((await call("list_assets", {})).some(item => item.id === asset.id))
   const { sessionId } = await call("connect", { assetId: asset.id, width: 960, height: 600 })
-  try {
-    await desktop(protocol, { presses: 0, releases: 0 })
-    const button = { x: 263, y: 197 }
-    const to = { x: 810, y: 420 }
-    for (const [action, point, presses] of [["move", button, 0], ["click", button, 1], ["drag", to, 2]]) {
-      const input = action === "drag" ? { x: 150, y: 420, to } : button
-      const { cursor } = await call("mouse", { sessionId, action, ...input, waitMs: 100 })
+  assert.ok((await call("list_sessions", {})).some(item => item.sessionId === sessionId && item.assetId === asset.id))
+  return sessionId
+}
+
+async function testDesktop(protocol, sessionId) {
+  const gif = gifenc.GIFEncoder()
+  const button = { x: 263, y: 197 }
+  const start = { x: 150, y: 420 }
+  const to = { x: 810, y: 420 }
+  const blank = { x: 850, y: 534 }
+
+  async function capture(name, point, showCursor = true) {
+    const { image, cursor } = await call("screenshot", { sessionId, showCursor, waitMs: 750 })
+    const pixels = frame(gif, image)
+    if (point) {
       assert.equal(cursor.x, point.x)
       assert.equal(cursor.y, point.y)
-      const state = await desktop(protocol, {
-        ...point, presses, releases: presses, clicks: presses ? 1 : 0, dropped: action === "drag",
-      })
-      await capture(page, sessionId, protocol + "-" + action, point)
-      console.log(protocol, action, cursor, state)
-      if (action === "drag") assert.deepEqual(state.start, [150, 420])
+      checkPointer(pixels, point, showCursor, cursor.shape === "local")
     }
-    await capture(page, sessionId, protocol + "-hidden", to, false)
-  } finally {
-    assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
+    if (name) await writeFile("/artifacts/screens/" + protocol + "-" + name + ".png", Buffer.from(image.data, "base64"))
+    return cursor
   }
+
+  async function mouse(action, input, expected, name = action) {
+    const point = input.to ?? { x: input.x, y: input.y }
+    const { cursor } = await call("mouse", { sessionId, action, ...input, waitMs: 100 })
+    assert.equal(cursor.x, point.x)
+    assert.equal(cursor.y, point.y)
+    const state = await waitForRemote(protocol + "/pointer", { ...point, ...expected })
+    if (action === "drag") assert.deepEqual(state.start, [start.x, start.y])
+    const shown = await capture(name, point)
+    console.log(protocol, name, shown, expected)
+    return shown
+  }
+
+  await waitForRemote(protocol + "/pointer", { presses: 0, releases: 0 })
+  await capture()
+  for (const x of [56, 105, 154, 203]) {
+    const { image } = await call("mouse", { sessionId, action: "move", x, y: 250, waitMs: 100 })
+    frame(gif, image, 140)
+  }
+  const hover = await mouse("move", button, { presses: 0, releases: 0, clicks: 0 })
+  assert.equal(hover.shape, "remote")
+  await mouse("click", button, { presses: 1, releases: 1, clicks: 1 })
+  await mouse("double_click", { x: 120, y: 197 }, { presses: 3, releases: 3, clicks: 3, doubles: 1 })
+  await mouse("click", { x: 400, y: 218, button: "right" }, { right: 1 }, "right")
+  await mouse("click", { x: 532, y: 218, button: "middle" }, { middle: 1 }, "middle")
+  await mouse("up", { x: 656, y: 218, steps: 2 }, { up: 2, down: 0 })
+  await mouse("down", { x: 775, y: 218, steps: 4 }, { up: 2, down: 4 })
+  await mouse("move", start, { presses: 3 }, "start")
+  await mouse("drag", { ...start, to }, { presses: 4, releases: 4, clicks: 3, dropped: true })
+  await capture("hidden", to, false)
+  const cursor = await mouse("move", blank, { presses: 4 }, "cursor")
+  if (protocol === "vnc") assert.equal(cursor.shape, "local")
+  await capture("cursor-hidden", blank, false)
+  const restored = await mouse("move", button, { presses: 4 }, "restored")
+  assert.equal(restored.shape, "remote")
+
+  async function keyboard(name, input, expected) {
+    await call(name, { sessionId, ...input })
+    await waitForRemote(protocol + "/pointer", expected)
+    await capture()
+    console.log(protocol, name, expected)
+  }
+
+  await keyboard("type_text", { text: "RemoteX 42!" }, { text: "RemoteX 42!" })
+  await keyboard("press_key", { key: "Backspace" }, { key: "BackSpace", text: "RemoteX 42" })
+  await keyboard("press_key", { key: "Ctrl+K" }, { shortcut: "Ctrl+K", text: "" })
+  await keyboard("type_text", { text: "ready" }, { text: "ready" })
+  await keyboard("press_key", { key: "Enter" }, { key: "Return", text: "ready" })
+  await saveGif(gif, protocol)
+}
+
+async function testSSH(sessionId) {
+  const gif = gifenc.GIFEncoder()
+  frame(gif, (await call("screenshot", { sessionId, waitMs: 800 })).image)
+  for (const text of ["echo RemoteX", " > /tmp/ssh-result"]) {
+    frame(gif, (await call("type_text", { sessionId, text })).image)
+  }
+  frame(gif, (await call("press_key", { sessionId, key: "Enter" })).image)
+  await waitForRemote("ssh/result", { text: "RemoteX\n" })
+  const text = "echo ready >> /tmp/ssh-result\ncat /tmp/ssh-result\n"
+  frame(gif, (await call("type_text", { sessionId, text, waitMs: 700 })).image, 1800)
+  await waitForRemote("ssh/result", { text: "RemoteX\nready\n" })
+  await saveGif(gif, "ssh")
+  console.log("SSH command output verified")
 }
 
 await mkdir("/artifacts/screens", { recursive: true })
@@ -100,16 +172,21 @@ assert.equal((await fetch("http://open-app:8080/mcp")).status, 404)
 assert.equal((await fetch(url)).status, 401)
 assert.equal((await fetch(url, { headers: { ...headers, Origin: base } })).status, 403)
 await client.connect(transport)
-const browser = await chromium.launch()
 try {
-  const page = await browser.newPage()
   const { token } = await post("/api/auth/login", { username: "e2e", password: "fixture-app-password" })
   assert.equal((await fetch(url, { headers: { Authorization: "Bearer " + token } })).status, 401)
   assert.equal((await fetch(base + "/api/assets", { headers })).status, 401)
-  for (const protocol of ["rdp", "vnc"]) await testPointer(protocol, token, page)
+  for (const protocol of ["ssh", "rdp", "vnc"]) {
+    const sessionId = await connect(protocol, token)
+    try {
+      if (protocol === "ssh") await testSSH(sessionId)
+      else await testDesktop(protocol, sessionId)
+    } finally {
+      assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
+    }
+  }
   assert.deepEqual(await call("list_sessions", {}), [])
 } finally {
-  await browser.close()
   await transport.terminateSession()
   await client.close()
 }
