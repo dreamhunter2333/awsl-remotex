@@ -46,21 +46,22 @@ async function openPage() {
 }
 
 function registerTools(server: McpServer) {
-  let pending: Promise<Page> | undefined
+  let page: Page | undefined
+  let active: Promise<unknown> | undefined
   let closed = false
-  let busy = false
+
+  async function execute(operation: (page: Page) => Promise<unknown>) {
+    page ??= await openPage()
+    if (closed) throw new Error("Session unavailable")
+    return operation(page)
+  }
 
   async function run(operation: (page: Page) => Promise<unknown>): Promise<CallToolResult> {
-    if (busy) return { isError: true, content: [{ type: "text", text: "Wait for the previous tool call to finish." }] }
-    busy = true
+    if (active) return { isError: true, content: [{ type: "text", text: "Wait for the previous tool call to finish." }] }
     try {
-      pending ??= openPage().catch(error => {
-        pending = undefined
-        throw error
-      })
-      const page = await pending
       if (closed) throw new Error("Session unavailable")
-      const result = await operation(page)
+      active = execute(operation)
+      const result = await active
       if (result && typeof result === "object" && "image" in result && typeof result.image === "string") {
         const { image, ...info } = result
         return { content: [{ type: "text", text: JSON.stringify(info) }, { type: "image", data: image, mimeType: "image/png" }] }
@@ -71,7 +72,7 @@ function registerTools(server: McpServer) {
       const safe = /^(Check RemoteX URL and login configuration|Asset not available|Disconnect a session first|Session unavailable|Frame unavailable|Unsupported key|Outside the screen|Drag requires a destination|authentication|forbidden|dns|certificate|security|timeout|busy|conflict|upstream|disconnected)$/
       return { isError: true, content: [{ type: "text", text: safe.test(message) ? message : "Remote operation failed. Check the asset or reconnect to MCP." }] }
     } finally {
-      busy = false
+      active = undefined
     }
   }
 
@@ -134,7 +135,7 @@ function registerTools(server: McpServer) {
 
   return async () => {
     closed = true
-    const page = await pending?.catch(() => undefined)
+    await active?.catch(() => {})
     if (!page) return
     await page.evaluate(() => remote.close()).catch(() => {})
     await page.close()
