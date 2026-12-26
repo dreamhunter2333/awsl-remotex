@@ -470,7 +470,7 @@ for (const protocol of ["vnc", "rdp"] as const) {
 
       const remoteText = `desktop ${randomUUID()}`
       await expect.poll(async () => (await request.put(clipboardURL, { data: remoteText })).status()).toBe(204)
-      expect(await (await request.get(clipboardURL)).text()).toBe(remoteText)
+      await expect.poll(async () => (await request.get(clipboardURL)).text()).toBe(remoteText)
       await expect(editor).toHaveValue(remoteText, { timeout: 25_000 })
     } finally {
       await request.delete(`/api/assets/${id}`, { headers })

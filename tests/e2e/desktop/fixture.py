@@ -46,7 +46,10 @@ class Fixture(BaseHTTPRequestHandler):
         if xclip is None:
             self.reply(404)
             return
-        result = run([*xclip, "-out"], capture_output=True, timeout=3)
+        try:
+            result = run([*xclip, "-out"], capture_output=True, timeout=3)
+        except TimeoutExpired:
+            return self.reply(503, b"Clipboard read timed out")
         self.reply(200 if result.returncode == 0 else 404, result.stdout)
 
     def do_POST(self):
@@ -71,7 +74,10 @@ class Fixture(BaseHTTPRequestHandler):
             self.reply(404)
             return
         text = self.rfile.read(int(self.headers["Content-Length"]))
-        result = run([*xclip, "-in"], input=text, stdout=DEVNULL, stderr=DEVNULL, timeout=3)
+        try:
+            result = run([*xclip, "-in"], input=text, stdout=DEVNULL, stderr=DEVNULL, timeout=3)
+        except TimeoutExpired:
+            return self.reply(503, b"Clipboard write timed out")
         self.reply(204 if result.returncode == 0 else 503)
 
     def reply(self, status, body=b""):
