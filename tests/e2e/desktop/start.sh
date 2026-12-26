@@ -2,6 +2,7 @@
 set -eu
 
 mkdir -p /run/sshd /run/xrdp
+install -d -m 1777 /tmp/.X11-unix
 ssh-keygen -A
 x11vnc -storepasswd fixture /run/vnc-password
 /usr/sbin/sshd -D -e -o PasswordAuthentication=yes &
