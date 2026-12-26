@@ -111,6 +111,32 @@ def clear(event):
     return "break"
 
 
+def open_window(event):
+    window = tk.Toplevel(root)
+    window.title("RemoteX window drag")
+    window.geometry("340x180+120+100")
+    position = tk.Label(window, bg=ink, fg="white", font=("DejaVu Sans", 16))
+    position.pack(fill="both", expand=True)
+
+    def report(event):
+        if event.widget != window:
+            return
+        x, y = window.winfo_rootx(), window.winfo_rooty()
+        position.config(text=f"X  {x}     Y  {y}")
+        state.update(windowOpen=True, windowX=x, windowY=y)
+        save()
+
+    def close():
+        window.destroy()
+        state["windowOpen"] = False
+        save()
+
+    window.bind("<Configure>", report)
+    window.protocol("WM_DELETE_WINDOW", close)
+
+
+if protocol == "rdp":
+    root.bind("<F8>", open_window)
 for sequence in ("<Motion>", "<ButtonPress-1>", "<ButtonRelease-1>"):
     canvas.bind(sequence, update)
 canvas.bind("<Double-Button-1>", double_click)

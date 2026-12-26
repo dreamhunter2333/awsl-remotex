@@ -41,6 +41,8 @@ PR、主分支推送和版本发布共用 CI。`container-e2e` 在同一个 Comp
 
 测试核对 OpenSSH 命令的实际输出，以及 xrdp 和 x11vnc 桌面收到的悬停、单击、双击、右键、中键、滚轮、拖拽、按键、快捷键和文本。VNC 测试还检查透明光标触发本地箭头及远端光标恢复。
 
+在 xrdp 桌面上，HTTP API 和 MCP 分别打开由 Xfwm4 管理的窗口，连续拖动标题栏 10 次，再一次拖回原位并关闭。每次只发送一条拖动指令，按远端窗口的实际坐标判定是否成功。过程保存在 `rdp-window-drag.gif`。
+
 主容器保留镜像入口并使用只读根文件系统。HTTP API 和 MCP 各额外重连同一台 xrdp 三次，每轮核对鼠标位置、截图、令牌撤销和会话列表。每个阶段结束后，若容器内仍有 Chromium、Crashpad 或僵尸进程，测试将失败。
 
 脚本退出时清理容器和数据卷。在 CI 下载 `container-e2e` 构件，本地查看 `tests/e2e/artifacts/` 或用 `E2E_ARTIFACTS_DIR` 指定目录。其中包含 Playwright 报告、失败追踪、各阶段 Compose 日志，以及 `screens/api/` 和 `screens/mcp/` 下的 GIF 和 PNG。动图由真实截图按操作顺序合成，帧间隔为演示设置。

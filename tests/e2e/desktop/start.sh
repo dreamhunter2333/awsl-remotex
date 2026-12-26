@@ -11,7 +11,13 @@ tail -F /var/log/xrdp.log /var/log/xrdp-sesman.log &
 size=1280x900
 if [ "${CONTROL_POINTER_TEST:-}" = 1 ]; then
     size=960x600
-    printf '%s\n' '#!/bin/sh' 'exec python3 /usr/local/bin/pointer.py rdp' > /etc/xrdp/startwm.sh
+    cat > /etc/xrdp/startwm.sh <<'EOF'
+#!/bin/sh
+exec dbus-run-session -- sh -c '
+    xfwm4 --compositor=off &
+    exec python3 /usr/local/bin/pointer.py rdp
+'
+EOF
 fi
 Xvfb :99 -screen 0 "${size}x24" -ac &
 until nc -zU /tmp/.X11-unix/X99; do sleep 0.1; done

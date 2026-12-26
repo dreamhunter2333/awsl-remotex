@@ -130,6 +130,31 @@ async function reconnectRDP(assetId) {
   }
 }
 
+async function testWindowDrag(sessionId) {
+  const gif = gifenc.GIFEncoder()
+  const press = key => call("press_key", { sessionId, key, waitMs: 500 })
+  frame(gif, (await press("F8")).image)
+  let { windowX, windowY } = await waitForRemote("rdp/pointer", { windowOpen: true })
+
+  for (let i = 0; i <= 10; i++) {
+    const x = windowX + 158
+    const y = windowY - 11
+    const dx = i < 10 ? 32 : -320
+    const dy = i < 10 ? 10 : -100
+    const to = { x: x + dx, y: y + dy }
+    const { image } = await call("mouse", { sessionId, action: "drag", x, y, to })
+    windowX += dx
+    windowY += dy
+    await waitForRemote("rdp/pointer", { windowX, windowY })
+    frame(gif, image, i < 9 ? 140 : 800)
+  }
+
+  frame(gif, (await press("Alt+F4")).image)
+  await waitForRemote("rdp/pointer", { windowOpen: false })
+  await saveGif(gif, "rdp-window-drag")
+  console.log(mode, "RDP window moved 11 times and closed")
+}
+
 async function testDesktop(protocol, sessionId) {
   const gif = gifenc.GIFEncoder()
   const button = { x: 263, y: 197 }
@@ -250,6 +275,7 @@ try {
       assert.equal((await request(path + "/mouse", "POST", { ...move, sessionId })).status, 400)
     }
     await testDesktop(protocol, sessionId)
+    if (protocol === "rdp") await testWindowDrag(sessionId)
     assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
     if (protocol === "rdp") await reconnectRDP(assetId)
   }
