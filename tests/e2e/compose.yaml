@@ -72,7 +72,7 @@ services:
         condition: service_started
 
   proxy:
-    image: caddy:2.10.2-alpine
+    image: caddy:2.11.9-alpine
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - test-ca:/test-ca

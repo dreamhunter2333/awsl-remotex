@@ -73,6 +73,7 @@ def update(event):
         state["releases"] += 1
         if over and state.get("start") == [x, y]:
             state["clicks"] += 1
+            entry.focus_force()
         if state.get("drag") and (x - 810)**2 + (y - 420)**2 < 48**2:
             state["dropped"] = True
             canvas.itemconfigure(result, text="Dropped", fill=green)
@@ -135,8 +136,7 @@ def open_window(event):
     window.protocol("WM_DELETE_WINDOW", close)
 
 
-if protocol == "rdp":
-    root.bind("<F8>", open_window)
+root.bind("<F8>", open_window)
 for sequence in ("<Motion>", "<ButtonPress-1>", "<ButtonRelease-1>"):
     canvas.bind(sequence, update)
 canvas.bind("<Double-Button-1>", double_click)

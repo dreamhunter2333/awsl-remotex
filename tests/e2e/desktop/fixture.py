@@ -37,10 +37,9 @@ class Fixture(BaseHTTPRequestHandler):
             return self.reply(200, state.read_bytes())
         if self.path == "/rdp":
             sesman = Path("/var/log/xrdp-sesman.log").read_text()
-            xrdp = Path("/var/log/xrdp.log").read_text()
             self.reply(200, dumps({
                 "failed": sesman.count("AUTHFAIL: user=fixture "),
-                "accepted": xrdp.count("xrdp_wm_log_msg: login successful for user fixture "),
+                "accepted": sesman.count("Received sys login status for fixture : logged in"),
             }).encode())
             return
         xclip = self.clipboard()

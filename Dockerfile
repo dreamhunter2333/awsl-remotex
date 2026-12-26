@@ -1,4 +1,4 @@
-FROM alpine:3.23
+FROM alpine:3.25
 ARG TARGETARCH
 RUN apk add --no-cache chromium tini && addgroup -S awsl && adduser -S -G awsl awsl
 WORKDIR /app
