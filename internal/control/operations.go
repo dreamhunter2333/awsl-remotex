@@ -36,9 +36,19 @@ func operation(name string, schema *jsonschema.Schema) Operation {
 	return Operation{name, schema, input}
 }
 
+func choice(values ...any) *jsonschema.Schema {
+	return &jsonschema.Schema{Type: "string", Enum: values}
+}
+
+func coordinate() *jsonschema.Schema { return integer(0, 65535) }
+
 var (
 	session      = &jsonschema.Schema{Type: "string", Pattern: `^[a-f0-9-]{36}$`}
 	wait         = integer(0, 5000)
+	chord        = &jsonschema.Schema{Type: "string", MinLength: new(1), MaxLength: new(80)}
+	text         = &jsonschema.Schema{Type: "string", MinLength: new(1), MaxLength: new(2000)}
+	point        = object(properties{"x": coordinate(), "y": coordinate()}, "x", "y")
+	steps        = integer(1, 20)
 	ListAssets   = operation("list_assets", object(nil))
 	ListSessions = operation("list_sessions", object(nil))
 	Connect      = operation("connect", object(properties{
@@ -48,16 +58,30 @@ var (
 		"sessionId": session, "waitMs": wait, "showCursor": {Type: "boolean"},
 	}, "sessionId"))
 	Mouse = operation("mouse", object(properties{
-		"sessionId": session, "waitMs": wait, "x": integer(0, 65535), "y": integer(0, 65535),
-		"action": {Type: "string", Enum: []any{"move", "click", "double_click", "drag", "up", "down"}},
-		"button": {Type: "string", Enum: []any{"left", "middle", "right"}},
-		"to":     object(properties{"x": integer(0, 65535), "y": integer(0, 65535)}, "x", "y"), "steps": integer(1, 20),
+		"sessionId": session, "waitMs": wait, "x": coordinate(), "y": coordinate(),
+		"action": choice("move", "click", "double_click", "drag", "up", "down"),
+		"button": choice("left", "middle", "right"), "to": point, "steps": steps,
 	}, "sessionId", "action", "x", "y"))
 	PressKey = operation("press_key", object(properties{
-		"sessionId": session, "waitMs": wait, "key": {Type: "string", MinLength: new(1), MaxLength: new(80)},
+		"sessionId": session, "waitMs": wait, "key": chord,
 	}, "sessionId", "key"))
 	TypeText = operation("type_text", object(properties{
-		"sessionId": session, "waitMs": wait, "text": {Type: "string", MinLength: new(1), MaxLength: new(2000)},
+		"sessionId": session, "waitMs": wait, "text": text,
 	}, "sessionId", "text"))
+	Computer = operation("computer", object(properties{
+		"sessionId": session,
+		"actions": {Type: "array", MaxItems: new(12), Items: &jsonschema.Schema{AnyOf: []*jsonschema.Schema{
+			object(properties{"action": choice("move", "click", "double_click"), "x": coordinate(), "y": coordinate(), "button": choice("left", "middle", "right")}, "action", "x", "y"),
+			object(properties{"action": choice("drag"), "x": coordinate(), "y": coordinate(), "to": point, "button": choice("left", "middle", "right")}, "action", "x", "y", "to"),
+			object(properties{"action": choice("up", "down"), "x": coordinate(), "y": coordinate(), "steps": steps}, "action", "x", "y"),
+			object(properties{"action": choice("key"), "key": chord}, "action", "key"),
+			object(properties{"action": choice("type"), "text": text}, "action", "text"),
+			object(properties{"action": choice("wait"), "ms": integer(1, 1000)}, "action", "ms"),
+		}}},
+		"capture": {Type: "boolean"}, "showCursor": {Type: "boolean"},
+		"format": choice("jpeg", "png", "webp"), "quality": integer(1, 100),
+		"waitFor": choice("auto", "none"), "timeoutMs": integer(1, 5000), "waitMs": wait,
+		"region": object(properties{"x": coordinate(), "y": coordinate(), "width": integer(1, 65535), "height": integer(1, 65535)}, "x", "y", "width", "height"),
+	}, "sessionId", "actions"))
 	Disconnect = operation("disconnect", object(properties{"sessionId": session}, "sessionId"))
 )

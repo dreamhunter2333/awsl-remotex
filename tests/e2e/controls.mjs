@@ -43,6 +43,7 @@ async function api(name, { sessionId, ...input }) {
     list_sessions: ["/sessions", "GET"],
     connect: ["/sessions", "POST", input],
     screenshot: [session + "/screenshot", "POST", input],
+    computer: [session + "/computer", "POST", input],
     mouse: [session + "/mouse", "POST", input],
     press_key: [session + "/key", "POST", input],
     type_text: [session + "/text", "POST", input],
@@ -51,7 +52,7 @@ async function api(name, { sessionId, ...input }) {
   const response = await request(...routes[name])
   const result = await response.json()
   assert.ok(response.ok, name + " " + response.status + " " + result.error)
-  if (result.image) result.image = { mimeType: "image/png", data: result.image }
+  if (result.image) result.image = { mimeType: result.mimeType ?? "image/png", data: result.image }
   return result
 }
 
@@ -59,6 +60,7 @@ async function mcp(name, args) {
   const result = await client.callTool({ name, arguments: args })
   assert.ok(!result.isError, name + " " + result.content[0].text)
   const info = JSON.parse(result.content[0].text)
+  if (name === "computer") assert.equal(result.content.length, args.capture === false ? 1 : 2)
   if (result.content[1]) info.image = result.content[1]
   return info
 }
@@ -77,12 +79,12 @@ async function saveGif(gif, protocol) {
   await writeFile(screens + "/" + protocol + ".gif", gif.bytes())
 }
 
-function checkPointer(pixels, { x, y }, visible, local) {
+function checkPointer(pixels, { x, y }, visible, local, width = 960) {
   let blue = 0
   let black = 0
   for (let dy = -16; dy <= 16; dy++) {
     for (let dx = -16; dx <= 16; dx++) {
-      const i = ((y + dy) * 960 + x + dx) * 4
+      const i = ((y + dy) * width + x + dx) * 4
       if (pixels[i] === 0 && pixels[i + 1] === 100 && pixels[i + 2] === 237) blue++
       if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 60) black++
     }
@@ -130,6 +132,88 @@ async function reconnectRDP(assetId) {
   }
 }
 
+async function testComputer(protocol, sessionId) {
+  const computer = (actions, options = {}) => call("computer", { sessionId, actions, ...options })
+  const pointer = protocol + "/pointer"
+  const move = { action: "move", x: 320, y: 254 }
+  const invalid = [
+    { actions: [move, { action: "click", x: 960, y: 1 }] },
+    { actions: [move, { action: "key", key: "NotAKey" }] },
+    { actions: [move], region: { x: 955, y: 0, width: 10, height: 10 } },
+    { actions: [move, { action: "type", text: "a".repeat(2000) }, { action: "type", text: "z" }] },
+    { actions: Array(13).fill(move) },
+    { actions: [move, { action: "drag", x: 0, y: 0 }] },
+    { actions: [move], format: "gif" },
+  ]
+  for (const args of invalid) {
+    if (mode === "api") {
+      assert.equal((await request("/sessions/" + sessionId + "/computer", "POST", args)).status, 400)
+    } else {
+      const failure = await client.callTool({ name: "computer", arguments: { sessionId, ...args } })
+      assert.equal(failure.isError, true)
+    }
+  }
+  const [session] = await call("list_sessions", {})
+  assert.notEqual(session.cursor.x, move.x, "invalid batch must not send its first move")
+
+  const receipt = await computer([move, { action: "down", x: 775, y: 218, steps: 2 }], { capture: false })
+  assert.equal(receipt.executed, 2)
+  assert.equal(receipt.image, undefined)
+  assert.equal(receipt.changed, null)
+  assert.equal(receipt.cursor.x, 775)
+
+  const counts = await waitForRemote(pointer, { down: 6 })
+  const doubles = [120, 260, 120].map(x => ({ action: "double_click", x, y: 197 }))
+  await computer(doubles, { capture: false })
+  await waitForRemote(pointer, {
+    presses: counts.presses + 6, releases: counts.releases + 6, doubles: counts.doubles + 3,
+  })
+
+  const result = await computer([
+    { action: "click", x: 280, y: 534 },
+    { action: "key", key: "Ctrl+K" },
+    { action: "type", text: "batch42" },
+    { action: "wait", ms: 40 },
+    { action: "key", key: "Enter" },
+  ])
+  assert.equal(result.executed, 5)
+  assert.equal(result.image.mimeType, "image/jpeg")
+  assert.equal(Buffer.from(result.image.data, "base64").readUInt16BE(), 0xffd8)
+  await waitForRemote(pointer, { key: "Return", text: "batch42" })
+  await writeFile(screens + "/" + protocol + "-computer.jpg", Buffer.from(result.image.data, "base64"))
+
+  const region = { x: 680, y: 15, width: 250, height: 42 }
+  const options = { format: "png", region }
+  const before = await computer([], options)
+  const after = await computer([move], { ...options, timeoutMs: 2000 })
+  assert.equal(after.changed, true)
+  assert.equal(after.timedOut, false)
+  assert.deepEqual(after.region, region)
+  assert.equal(after.image.mimeType, "image/png")
+  assert.notEqual(before.image.data, after.image.data, "remote coordinate display should change outside the cursor overlay")
+  await waitForRemote(pointer, { x: move.x, y: move.y })
+
+  const crop = { x: 260, y: 232, width: 120, height: 56 }
+  for (const showCursor of [true, false]) {
+    const shot = await computer([], { region: crop, format: "png", showCursor, waitMs: 0 })
+    const { width, height, data } = PNG.sync.read(Buffer.from(shot.image.data, "base64"))
+    assert.deepEqual([width, height, shot.width, shot.height], [120, 56, 960, 600])
+    checkPointer(data, { x: move.x - crop.x, y: move.y - crop.y }, showCursor, false, width)
+  }
+  const unchanged = await computer([], { format: "webp", quality: 75, waitFor: "auto", timeoutMs: 120, region: crop })
+  assert.equal(unchanged.changed, false)
+  assert.equal(unchanged.timedOut, true)
+  assert.equal(unchanged.image.mimeType, "image/webp")
+  assert.equal(Buffer.from(unchanged.image.data, "base64").toString("ascii", 8, 12), "WEBP")
+  const tooSoon = await computer([
+    { action: "move", x: 701, y: 325 }, { action: "wait", ms: 500 },
+    move, { action: "wait", ms: 500 },
+  ], { ...options, timeoutMs: 50 })
+  assert.equal(tooSoon.changed, true, "detect intermediate changes even when the pointer returns to its start")
+  assert.equal(tooSoon.timedOut, true, "50ms cannot cover an 80ms stability window")
+  console.log(mode, protocol, "computer batch, preflight, receipt, auto wait, timeout and cropped cursor verified")
+}
+
 async function testWindowDrag(protocol, sessionId) {
   const gif = gifenc.GIFEncoder()
   const pointer = protocol + "/pointer"
@@ -150,10 +234,17 @@ async function testWindowDrag(protocol, sessionId) {
     frame(gif, image, i < 9 ? 140 : 800)
   }
 
+  const x = windowX + 158
+  const y = windowY - 11
+  const batch = await call("computer", {
+    sessionId, format: "png", actions: [{ action: "drag", x, y, to: { x: x + 80, y: y + 40 } }],
+  })
+  await waitForRemote(pointer, { windowX: windowX + 80, windowY: windowY + 40 })
+  frame(gif, batch.image)
   frame(gif, (await press("Alt+F4")).image)
   await waitForRemote(pointer, { windowOpen: false })
   await saveGif(gif, protocol + "-window-drag")
-  console.log(mode, protocol.toUpperCase(), "window moved 11 times and closed")
+  console.log(mode, protocol.toUpperCase(), "window moved 12 times and closed")
 }
 
 async function testDesktop(protocol, sessionId) {
@@ -265,6 +356,7 @@ try {
     const path = "/sessions/" + sessionId
     assert.deepEqual(await (await request("/sessions", "GET", undefined, other.token)).json(), [])
     assert.equal((await request(path + "/screenshot", "POST", {}, other.token)).status, 404)
+    assert.equal((await request(path + "/computer", "POST", { actions: [] }, other.token)).status, 404)
     if (protocol === "ssh") {
       await testSSH(sessionId)
       await delay(3800)
@@ -277,6 +369,7 @@ try {
       assert.equal((await request(path + "/mouse", "POST", { ...move, sessionId })).status, 400)
     }
     await testDesktop(protocol, sessionId)
+    await testComputer(protocol, sessionId)
     await testWindowDrag(protocol, sessionId)
     assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
     if (protocol === "rdp") await reconnectRDP(assetId)
