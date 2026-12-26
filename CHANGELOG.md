@@ -2,6 +2,12 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.47 - 2026-12-27
+
+- Run up to 12 actions per request with the HTTP control API and MCP `computer` tool. Return one JPEG, PNG or WebP screenshot, capture a region, or skip capture for an input receipt. Existing single-action tools keep their PNG responses.
+- Wait for visible changes and a short period of stability. If `timedOut` is true, the last rendered image may still be missing a pending update. Check the screen again before repeating input.
+- Improve double-click timing and VNC scrolling in automated sessions. The interactive web client keeps its existing input and display paths.
+
 ## v0.2.46 - 2026-12-26
 
 - Update the frontend and Go dependencies, including Vite 8.4.6 to address the development server security advisory. Source builds now use Go 1.27.5, Node.js 26 and pnpm 12.31.0. Both container images use Alpine 3.25.
