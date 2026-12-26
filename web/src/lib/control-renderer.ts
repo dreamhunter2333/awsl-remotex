@@ -286,28 +286,37 @@ function differs(a: Uint32Array, b: Uint32Array) {
 async function observe(session: Session, input: Computer, before: Uint32Array) {
   const { client } = session
   const deadline = performance.now() + (input.timeoutMs ?? 1000)
-  let changedAt: number | undefined
-  let dirty = false
-  const onSync = () => client.getDisplay().flush(() => { dirty = true })
-  client.onsync = onSync
+  let timer: number | undefined
   try {
-    onSync()
-    while (true) {
-      if (dirty) {
-        dirty = false
-        const current = pixels(frame(session, input.region))
-        if (differs(before, current)) {
-          before = current
-          changedAt = performance.now()
+    return await new Promise<{ changed: boolean; timedOut: boolean }>((resolve, reject) => {
+      let stableAt = Infinity
+      const finish = () => {
+        const remaining = Math.min(stableAt, deadline) - performance.now()
+        if (remaining > 0) {
+          timer = window.setTimeout(finish, Math.ceil(remaining))
+          return
         }
+        resolve({ changed: stableAt !== Infinity, timedOut: stableAt > deadline })
       }
-      const now = performance.now()
-      if (changedAt !== undefined && now - changedAt >= 80) return { changed: true, timedOut: false }
-      if (now >= deadline) return { changed: changedAt !== undefined, timedOut: true }
-      await delay(Math.min(40, deadline - now))
-      active(input.sessionId)
-    }
+      const onSync = () => client.getDisplay().flush(() => {
+        if (client.onsync !== onSync || performance.now() >= deadline) return
+        try {
+          const current = pixels(frame(session, input.region))
+          if (!differs(before, current)) return
+          before = current
+          stableAt = performance.now() + 80
+          window.clearTimeout(timer)
+          finish()
+        } catch (error) {
+          reject(error)
+        }
+      })
+      client.onsync = onSync
+      finish()
+      onSync()
+    })
   } finally {
+    window.clearTimeout(timer)
     client.onsync = null
   }
 }
