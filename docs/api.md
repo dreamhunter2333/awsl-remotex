@@ -76,12 +76,13 @@ Use the existing login JWT in `Authorization: Bearer <JWT>` for all requests und
 | GET | `/api/control/sessions` | — | `list_sessions` |
 | POST | `/api/control/sessions` | `{"assetId":"<id>","width":1280,"height":800}` | `connect` |
 | POST | `/api/control/sessions/{id}/screenshot` | `{"showCursor":true,"waitMs":300}` or `{}` | `screenshot` |
+| POST | `/api/control/sessions/{id}/computer` | `{"actions":[{"action":"key","key":"Alt+Tab"}]}` | `computer` |
 | POST | `/api/control/sessions/{id}/mouse` | `{"action":"move","x":230,"y":113}` | `mouse` |
 | POST | `/api/control/sessions/{id}/key` | `{"key":"Ctrl+C"}` | `press_key` |
 | POST | `/api/control/sessions/{id}/text` | `{"text":"hello"}` | `type_text` |
 | DELETE | `/api/control/sessions/{id}` | — | `disconnect` |
 
-Use the asset ID to connect, then put the returned `sessionId` in the path. Lists return JSON arrays. Connect, screenshot and input return `sessionId`, `assetId`, `name`, `protocol`, `width`, `height`, `cursor` and a base64 PNG in `image`. Disconnect returns `{"disconnected":true,"revoked":true}`. If all three revocation attempts fail, `revoked` is false and the upstream token may remain usable until expiry.
+Use the asset ID to connect, then put the returned `sessionId` in the path. Lists return JSON arrays. Connect, screenshot and single-input endpoints return `sessionId`, `assetId`, `name`, `protocol`, `width`, `height`, `cursor` and a base64 PNG in `image`. Disconnect returns `{"disconnected":true,"revoked":true}`. If all three revocation attempts fail, `revoked` is false and the upstream token may remain usable until expiry.
 
 连接时传资产 ID，后续请求将返回的 `sessionId` 放在 URL 路径中。连接尺寸可选，宽 640–2560，高 480–1600，默认 1280 × 800。截图和输入可指定 `waitMs`（0–5000 毫秒，默认 300）。文本最长 2000 个字符，换行会按回车。
 
@@ -102,3 +103,31 @@ curl -fsS -H "$auth" -X DELETE "$base/sessions/$id"
 Each login supports eight remote connections and one operation at a time. Idle connections expire after 15 minutes or `SESSION_IDLE_TIMEOUT`, whichever is shorter. HTTP and MCP share up to 16 renderers. The container runs Chromium without its own sandbox by default. Use trusted targets and review the [renderer settings](mcp.md#渲染进程).
 
 参数错误返回 400，资产或会话不可用返回 404，同一登录并发操作返回 409，渲染器容量不足返回 503。请使用 HTTPS，不要将截图或令牌写入公开日志。
+
+### Batched input and observation / 批量操作和截图
+
+`POST /api/control/sessions/{id}/computer` runs up to 12 actions in order and returns at most one screenshot. MCP `computer` takes the same body plus `sessionId`. Only group steps that need no intermediate visual decision.
+
+```json
+{
+  "actions": [
+    {"action": "key", "key": "Ctrl+L"},
+    {"action": "type", "text": "/home"},
+    {"action": "key", "key": "Enter"}
+  ],
+  "timeoutMs": 1500
+}
+```
+
+| Field | Behavior |
+| --- | --- |
+| `actions` | Required. Use the mouse actions above, `key` with `key`, `type` with `text` (2000 characters total), or `wait` with `ms` (1–1000). An empty list takes a screenshot immediately by default. |
+| `capture` | Defaults to true. False skips observation and encoding. The receipt confirms dispatch only. |
+| `format`, `quality` | `jpeg` (default), `webp` or `png`. Quality is 1–100, default 85, ignored for PNG. |
+| `region`, `showCursor` | Optional `{"x":100,"y":50,"width":300,"height":200}` within the screen. The pointer overlay defaults to visible. Input and cursor coordinates always use the full screen. |
+| `waitFor`, `timeoutMs` | `auto` after input waits for a change in the requested region or full screen and 80 ms of visual stability. Deadline after the last action is 1–5000 ms, default 1000. Use `none` to capture immediately, or explicit `auto` with an empty list to watch for a change. |
+| `waitMs` | Fixed delay (0–5000 ms) before capture. Overrides automatic waiting. |
+
+The result includes session and cursor information, `executed`, `changed` (null when observation was skipped), and `timedOut`. Captures add `mimeType`, Base64 `image` and the requested `region` if any. Width and height always describe the screen. A timeout returns the latest frame. The local pointer overlay is excluded from change detection.
+
+动作按顺序执行，参数、按键和坐标会在发送前检查。需要根据画面决定下一步时请拆成两批。默认只在末尾返回一张 JPEG。裁剪后的坐标加上区域左上角的偏移即可还原为全屏坐标。自动等待只判断像素变化，动画、光标闪烁和分阶段加载都可能影响判断。请核对结果图。连接中断或超时时，操作可能已生效，请先用 `{"actions":[]}` 观察，避免重复提交。

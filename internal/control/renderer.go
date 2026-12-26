@@ -90,7 +90,7 @@ func (c *Client) evaluate(op Operation, args map[string]any) (*Result, error) {
 		return &output, nil
 	case ErrSession.Error():
 		return nil, ErrSession
-	case "Outside the screen", "Drag requires a destination", "Unsupported key":
+	case "Text too long", "Outside the screen", "Drag requires a destination", "Unsupported key":
 		return nil, fmt.Errorf("%w: %s", ErrInvalid, output.Error)
 	default:
 		return nil, errors.New(output.Error)
