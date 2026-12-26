@@ -216,10 +216,10 @@ async function mouse(input: MouseInput & { sessionId: string }) {
   for (let i = 0; i < count; i++) {
     state[pressed] = true
     send()
-    if (paceWheel) await delay(24)
+    if (paceWheel) await delay(32)
     state[pressed] = false
     send()
-    if (paceWheel) await delay(24)
+    if (paceWheel) await delay(64)
     if (action === "double_click") await delay(50)
   }
 }
