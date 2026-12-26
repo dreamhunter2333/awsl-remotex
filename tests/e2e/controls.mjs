@@ -217,6 +217,7 @@ async function testDesktop(protocol, sessionId) {
     console.log(protocol, name, expected)
   }
 
+  await call("mouse", { sessionId, action: "click", x: 280, y: 534 })
   await keyboard("type_text", { text: "RemoteX 42!" }, { text: "RemoteX 42!" })
   await keyboard("press_key", { key: "Backspace" }, { key: "BackSpace", text: "RemoteX 42" })
   await keyboard("press_key", { key: "Ctrl+K" }, { shortcut: "Ctrl+K", text: "" })

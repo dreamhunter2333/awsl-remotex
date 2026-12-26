@@ -8,7 +8,7 @@ output = Path(f"/tmp/{protocol}-pointer.json")
 state = {"presses": 0, "releases": 0, "clicks": 0, "doubles": 0, "dropped": False,
          "middle": 0, "right": 0, "up": 0, "down": 0}
 root = tk.Tk()
-root.overrideredirect(True)
+root.attributes("-fullscreen", True)
 root.geometry("960x600+0+0")
 canvas = tk.Canvas(root, bg="#f7f8fb", highlightthickness=0, cursor="left_ptr")
 canvas.pack(fill="both", expand=True)
@@ -73,7 +73,6 @@ def update(event):
         state["releases"] += 1
         if over and state.get("start") == [x, y]:
             state["clicks"] += 1
-            entry.focus_force()
         if state.get("drag") and (x - 810)**2 + (y - 420)**2 < 48**2:
             state["dropped"] = True
             canvas.itemconfigure(result, text="Dropped", fill=green)
@@ -114,6 +113,7 @@ def clear(event):
 
 def open_window(event):
     window = tk.Toplevel(root)
+    window.transient(root)
     window.title("RemoteX window drag")
     window.geometry("340x180+120+100")
     position = tk.Label(window, bg=ink, fg="white", font=("DejaVu Sans", 16))
@@ -145,6 +145,5 @@ for number in (2, 3, 4, 5):
 entry.bind("<KeyRelease>", key)
 entry.bind("<Control-k>", clear)
 root.update()
-entry.focus_force()
 save()
 root.mainloop()
