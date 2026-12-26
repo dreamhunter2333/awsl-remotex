@@ -283,40 +283,57 @@ function differs(a: Uint32Array, b: Uint32Array) {
   return false
 }
 
-async function observe(session: Session, input: Computer, before: Uint32Array) {
+async function sendActions({ sessionId, actions }: Computer) {
+  for (const step of actions) {
+    active(sessionId)
+    switch (step.action) {
+      case "key":
+        key(sessionId, step.key)
+        break
+      case "type":
+        typeText(sessionId, step.text)
+        break
+      case "wait":
+        await delay(step.ms)
+        break
+      default:
+        await mouse({ ...step, sessionId })
+    }
+  }
+}
+
+async function observe(session: Session, input: Computer) {
   const { client } = session
-  const deadline = performance.now() + (input.timeoutMs ?? 1000)
-  let timer: number | undefined
+  let previous = pixels(frame(session, input.region))
+  let deadline = Infinity
+  let changedAt: number | undefined
+  let failure: unknown
+  const onSync = () => client.getDisplay().flush(() => {
+    if (client.onsync !== onSync || performance.now() >= deadline || failure) return
+    try {
+      const current = pixels(frame(session, input.region))
+      if (!differs(previous, current)) return
+      previous = current
+      changedAt = performance.now()
+    } catch (error) {
+      failure = error
+    }
+  })
+  client.onsync = onSync
   try {
-    return await new Promise<{ changed: boolean; timedOut: boolean }>((resolve, reject) => {
-      let stableAt = Infinity
-      const finish = () => {
-        const remaining = Math.min(stableAt, deadline) - performance.now()
-        if (remaining > 0) {
-          timer = window.setTimeout(finish, Math.ceil(remaining))
-          return
-        }
-        resolve({ changed: stableAt !== Infinity, timedOut: stableAt > deadline })
-      }
-      const onSync = () => client.getDisplay().flush(() => {
-        if (client.onsync !== onSync || performance.now() >= deadline) return
-        try {
-          const current = pixels(frame(session, input.region))
-          if (!differs(before, current)) return
-          before = current
-          stableAt = performance.now() + 80
-          window.clearTimeout(timer)
-          finish()
-        } catch (error) {
-          reject(error)
-        }
-      })
-      client.onsync = onSync
-      finish()
-      onSync()
-    })
+    await sendActions(input)
+    const sentAt = performance.now()
+    deadline = sentAt + (input.timeoutMs ?? 1000)
+    const quietMs = 80
+    while (true) {
+      if (failure) throw failure
+      active(input.sessionId)
+      const stableAt = changedAt === undefined ? Infinity : Math.max(sentAt, changedAt) + quietMs
+      const remaining = Math.min(stableAt, deadline) - performance.now()
+      if (remaining <= 0) return { changed: changedAt !== undefined, timedOut: stableAt > deadline }
+      await delay(Math.min(quietMs, Math.ceil(remaining)))
+    }
   } finally {
-    window.clearTimeout(timer)
     client.onsync = null
   }
 }
@@ -334,26 +351,13 @@ async function computer(input: Computer) {
   if (characters > 2000) throw new Error("Text too long")
 
   const auto = input.waitFor === "auto" || (input.waitFor === undefined && actions.length > 0)
-  const before = capture && auto && waitMs === undefined ? pixels(frame(session, region)) : undefined
-  for (const step of actions) {
-    active(sessionId)
-    switch (step.action) {
-      case "key":
-        key(sessionId, step.key)
-        break
-      case "type":
-        typeText(sessionId, step.text)
-        break
-      case "wait":
-        await delay(step.ms)
-        break
-      default:
-        await mouse({ ...step, sessionId })
-    }
+  let status: { changed: boolean | null; timedOut: boolean } = { changed: null, timedOut: false }
+  if (capture && auto && waitMs === undefined) {
+    status = await observe(session, input)
+  } else {
+    await sendActions(input)
+    if (capture && waitMs) await delay(waitMs)
   }
-
-  const status = before ? await observe(session, input, before) : { changed: null, timedOut: false }
-  if (capture && waitMs) await delay(waitMs)
   const result = { ...info(sessionId, active(sessionId)), executed: actions.length, ...status }
   if (!capture) return result
   return { ...result, ...encode(session, result.cursor, input), region }

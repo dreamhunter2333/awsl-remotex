@@ -199,10 +199,11 @@ async function testComputer(protocol, sessionId) {
   assert.equal(unchanged.timedOut, true)
   assert.equal(unchanged.image.mimeType, "image/webp")
   assert.equal(Buffer.from(unchanged.image.data, "base64").toString("ascii", 8, 12), "WEBP")
-  const tooSoon = await computer([{ action: "move", x: 701, y: 325 }, { action: "wait", ms: 500 }], {
-    ...options, timeoutMs: 50,
-  })
-  assert.equal(tooSoon.changed, true)
+  const tooSoon = await computer([
+    { action: "move", x: 701, y: 325 }, { action: "wait", ms: 500 },
+    move, { action: "wait", ms: 500 },
+  ], { ...options, timeoutMs: 50 })
+  assert.equal(tooSoon.changed, true, "detect intermediate changes even when the pointer returns to its start")
   assert.equal(tooSoon.timedOut, true, "50ms cannot cover an 80ms stability window")
   console.log(mode, protocol, "computer batch, preflight, receipt, auto wait, timeout and cropped cursor verified")
 }

@@ -125,9 +125,9 @@ Each login supports eight remote connections and one operation at a time. Idle c
 | `capture` | Defaults to true. False skips observation and encoding. The receipt confirms dispatch only. |
 | `format`, `quality` | `jpeg` (default), `webp` or `png`. Quality is 1–100, default 85, ignored for PNG. |
 | `region`, `showCursor` | Optional `{"x":100,"y":50,"width":300,"height":200}` within the screen. The pointer overlay defaults to visible. Input and cursor coordinates always use the full screen. |
-| `waitFor`, `timeoutMs` | `auto` after input waits for a change in the requested region or full screen and 80 ms of visual stability. Deadline after the last action is 1–5000 ms, default 1000. Use `none` to capture immediately, or explicit `auto` with an empty list to watch for a change. |
+| `waitFor`, `timeoutMs` | `auto` tracks changes in the region or full screen from the first action and waits for 80 ms of stability after the last input. Deadline after the last action is 1–5000 ms, default 1000. Use `none` to capture immediately, or explicit `auto` with an empty list to watch for a change. |
 | `waitMs` | Fixed delay (0–5000 ms) before capture. Overrides automatic waiting. |
 
-The result includes session and cursor information, `executed`, `changed` (null when observation was skipped), and `timedOut`. Captures add `mimeType`, Base64 `image` and the requested `region` if any. Width and height always describe the screen. A timeout returns the latest frame. The local pointer overlay is excluded from change detection.
+The result includes session and cursor information, `executed`, `changed` (null when automatic observation was skipped), and `timedOut`. Captures add `mimeType`, Base64 `image` and the requested `region` if any. Width and height always describe the screen. A timeout returns the latest frame. The local pointer overlay is excluded from change detection.
 
 动作按顺序执行，参数、按键和坐标会在发送前检查。需要根据画面决定下一步时请拆成两批。默认只在末尾返回一张 JPEG。裁剪后的坐标加上区域左上角的偏移即可还原为全屏坐标。自动等待只判断像素变化，动画、光标闪烁和分阶段加载都可能影响判断。请核对结果图。连接中断或超时时，操作可能已生效，请先用 `{"actions":[]}` 观察，避免重复提交。
