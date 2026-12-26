@@ -161,7 +161,13 @@ async function testComputer(protocol, sessionId) {
   assert.equal(receipt.image, undefined)
   assert.equal(receipt.changed, null)
   assert.equal(receipt.cursor.x, 775)
-  await waitForRemote(pointer, { down: 6 })
+
+  const counts = await waitForRemote(pointer, { down: 6 })
+  const doubles = [120, 260, 120].map(x => ({ action: "double_click", x, y: 197 }))
+  await computer(doubles, { capture: false })
+  await waitForRemote(pointer, {
+    presses: counts.presses + 6, releases: counts.releases + 6, doubles: counts.doubles + 3,
+  })
 
   const result = await computer([
     { action: "click", x: 280, y: 534 },

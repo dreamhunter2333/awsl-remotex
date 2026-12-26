@@ -217,6 +217,7 @@ async function mouse(input: MouseInput & { sessionId: string }) {
     send()
     state[pressed] = false
     send()
+    if (action === "double_click") await delay(50)
   }
 }
 
@@ -308,17 +309,22 @@ async function observe(session: Session, input: Computer) {
   let deadline = Infinity
   let changedAt: number | undefined
   let failure: unknown
-  const onSync = () => client.getDisplay().flush(() => {
-    if (client.onsync !== onSync || performance.now() >= deadline || failure) return
-    try {
-      const current = pixels(frame(session, input.region))
-      if (!differs(previous, current)) return
-      previous = current
-      changedAt = performance.now()
-    } catch (error) {
-      failure = error
-    }
-  })
+  let pending = 0
+  const onSync = () => {
+    pending++
+    client.getDisplay().flush(() => {
+      if (client.onsync !== onSync || performance.now() >= deadline || failure) return
+      pending--
+      try {
+        const current = pixels(frame(session, input.region))
+        if (!differs(previous, current)) return
+        previous = current
+        changedAt = performance.now()
+      } catch (error) {
+        failure = error
+      }
+    })
+  }
   client.onsync = onSync
   try {
     await sendActions(input)
@@ -328,7 +334,7 @@ async function observe(session: Session, input: Computer) {
     while (true) {
       if (failure) throw failure
       active(input.sessionId)
-      const stableAt = changedAt === undefined ? Infinity : Math.max(sentAt, changedAt) + quietMs
+      const stableAt = pending || changedAt === undefined ? Infinity : Math.max(sentAt, changedAt) + quietMs
       const remaining = Math.min(stableAt, deadline) - performance.now()
       if (remaining <= 0) return { changed: changedAt !== undefined, timedOut: stableAt > deadline }
       await delay(Math.min(quietMs, Math.ceil(remaining)))
