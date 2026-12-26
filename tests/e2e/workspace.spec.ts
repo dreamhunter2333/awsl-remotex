@@ -366,6 +366,17 @@ for (const protocol of ["ssh", "vnc", "rdp"] as const) {
       await page.keyboard.press("a")
       await expect.poll(() => tunnels.frames.slice(beforeKey).some((frame) => frame.includes("3.key"))).toBe(true)
 
+      await clipboardButton(page).click()
+      const dialog = page.getByRole("dialog", { name: "Clipboard" })
+      const beforeClipboard = tunnels.frames.length
+      const text = `RemoteX ${randomUUID()}`
+      await dialog.getByRole("textbox", { name: "Clipboard" }).fill(text)
+      await expect.poll(() => tunnels.frames.slice(beforeClipboard).some((frame) => frame.includes("9.clipboard"))).toBe(true)
+      await dialog.getByRole("button", { name: "Close" }).click()
+      if (protocol === "rdp") {
+        await expect.poll(async () => (await request.get(`${desktop}/rdp/clipboard`)).text()).toBe(text)
+      }
+
       const beforeResize = tunnels.frames.length
       const canvas = page.getByRole("tabpanel").locator("canvas").first()
       const originalWidth = await canvas.evaluate((element: HTMLCanvasElement) => element.width)
@@ -374,13 +385,6 @@ for (const protocol of ["ssh", "vnc", "rdp"] as const) {
       if (protocol === "rdp") {
         await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width)).toBeLessThan(originalWidth)
       }
-
-      await clipboardButton(page).click()
-      const dialog = page.getByRole("dialog", { name: "Clipboard" })
-      const beforeClipboard = tunnels.frames.length
-      await dialog.getByRole("textbox", { name: "Clipboard" }).fill("RemoteX E2E clipboard")
-      await expect.poll(() => tunnels.frames.slice(beforeClipboard).some((frame) => frame.includes("9.clipboard"))).toBe(true)
-      await dialog.getByRole("button", { name: "Close" }).click()
 
       await page.getByRole("button", { name: "Reconnect" }).click()
       await expect.poll(tunnels.opened).toBe(2)
