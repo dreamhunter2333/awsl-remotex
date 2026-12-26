@@ -2,6 +2,11 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.46 - 2026-12-26
+
+- Update the frontend and Go dependencies, including Vite 8.4.6 to address the development server security advisory. Source builds now use Go 1.27.5, Node.js 26 and pnpm 12.31.0. Both container images use Alpine 3.25.
+- Verify real window drags over VNC and RDP in the shared container tests. HTTP API and MCP runs check each window position and save GIFs in the CI artifact.
+
 ## v0.2.45 - 2026-12-26
 
 - Fix intermittent RDP window drags through the HTTP API and MCP. The shared renderer now spaces out mouse events so the remote window manager can start and finish the drag before the button is released.
