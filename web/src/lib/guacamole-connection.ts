@@ -71,8 +71,7 @@ export function buildGuacamoleConnectData(options: {
 
 export function revokeGuacamoleSession(token: string) {
   if (!token) return Promise.resolve()
-  const encoded = encodeURIComponent(token)
-  return fetchWithSession(`/guacamole/api/session?token=${encoded}`, {
+  return fetchWithSession("/guacamole/api/session", {
     method: "DELETE",
     headers: { "Guacamole-Token": token },
     keepalive: true,

@@ -16,14 +16,19 @@ else
   compose() { docker-compose --file compose.yaml --project-name "$project" "$@"; }
 fi
 
+stage=web
+collect() {
+  compose logs --no-color > "$E2E_ARTIFACTS_DIR/$stage-compose.log"
+  if docker container inspect "$runner" >/dev/null 2>&1; then
+    docker cp "$runner:/artifacts/." "$E2E_ARTIFACTS_DIR"
+    docker rm -f "$runner" >/dev/null
+  fi
+}
+
 cleanup() {
   status=$?
   trap - EXIT INT TERM
-  compose logs --no-color > "$E2E_ARTIFACTS_DIR/compose.log" || true
-  if docker container inspect "$runner" >/dev/null 2>&1; then
-    docker cp "$runner:/artifacts/." "$E2E_ARTIFACTS_DIR" || true
-    docker rm -f "$runner" >/dev/null || true
-  fi
+  collect || status=1
   compose down --volumes --remove-orphans || true
   docker image rm "$E2E_APP_IMAGE" "$E2E_TEST_IMAGE" "$project-desktop" >/dev/null 2>&1 || true
   exit "$status"
@@ -33,5 +38,25 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 compose build app desktop tests
-compose up --detach --no-build --wait --wait-timeout 150 app open-app oidc-app desktop
-compose run --name "$runner" --no-deps tests "$@"
+if [ "${1:-}" != --controls ]; then
+  compose up --detach --no-build --wait --wait-timeout 150 app open-app oidc-app desktop
+  compose exec -T proxy curl --silent --show-error --fail --fail-early --retry 40 --retry-delay 2 --retry-all-errors \
+    --cacert /test-ca/root.crt --cookie CF_Authorization=fixture-access \
+    'https://{app,access,oidc,proxy-jwt}.remotex.test/api/ready' >/dev/null
+  compose run --name "$runner" --no-deps tests "$@"
+  collect
+  compose rm -s -f -v app desktop
+fi
+
+export E2E_MCP_TOKEN="" CONTROL_POINTER_TEST=1 E2E_IDLE_TIMEOUT=3s
+for stage in api mcp; do
+  if [ "$stage" = mcp ]; then
+    export E2E_MCP_TOKEN=fixture-mcp-token-0123456789abcdef
+  fi
+  compose up --detach --no-build --wait --wait-timeout 150 app open-app desktop
+  compose run --name "$runner" --no-deps --entrypoint node tests controls.mjs "$stage"
+  if [ "$stage" = api ]; then
+    collect
+    compose rm -s -f -v app desktop
+  fi
+done

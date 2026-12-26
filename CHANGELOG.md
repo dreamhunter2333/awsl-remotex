@@ -2,6 +2,13 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.43 - 2026-12-26
+
+- Control saved SSH, RDP and VNC machines without opening the web app. The [HTTP API](docs/api.md#remote-control) and [network MCP endpoint](docs/mcp.md) share the same controls in the RemoteX server.
+- Capture PNG screenshots, move the pointer, click, drag, scroll, send shortcuts and type text. Screenshots mark the pointer position and use a local arrow when the remote desktop supplies no cursor image.
+- Use a login JWT for the HTTP API. MCP stays disabled until you set `MCP_TOKEN`. Restrict its access with `MCP_ASSET_IDS`.
+- Keep Guacamole tokens out of session revocation URLs in both the web app and the server.
+
 ## v0.2.42 - 2026-12-13
 
 - Fix one-tap connections when the viewport changes during startup. Short landscape touch screens now use the asset drawer without changing the desktop sidebar preference.

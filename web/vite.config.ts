@@ -10,6 +10,9 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(process.env.APP_VERSION ?? process.env.GITHUB_REF_NAME ?? "dev"),
   },
+  build: {
+    rolldownOptions: { input: ["index.html", "control-renderer.html"] },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -30,7 +33,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         globPatterns: ["**/*.{js,css,html,woff2,svg}"],
         globIgnores: ["icon.svg"],
-        navigateFallbackDenylist: [/^\/api\//, /^\/guacamole\//, /^\/auth\/callback(?:\/|\?|$)/],
+        navigateFallbackDenylist: [/^\/control-renderer\.html/, /^\/mcp(?:$|[?/-])/, /^\/api\//, /^\/guacamole\//, /^\/auth\/callback(?:\/|\?|$)/],
       },
     }),
   ],

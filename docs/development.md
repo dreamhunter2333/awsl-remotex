@@ -32,11 +32,16 @@ The repository currently has no separate lint script. TypeScript checking is par
 
 ```bash
 make e2e
+./tests/e2e/run.sh --controls
 ./tests/e2e/run.sh --repeat-each=3
 ./tests/e2e/run.sh --grep 'VNC|RDP'
 ```
 
-GitHub Actions 的 `container-e2e` 任务会运行同一入口，每个用例执行两次。脚本退出时清理测试容器和数据卷，并在 `tests/e2e/artifacts/` 保留 Playwright 报告、失败追踪和 Compose 日志。也可通过 `E2E_ARTIFACTS_DIR` 指定绝对路径。
+PR、主分支推送和版本发布共用 CI。`container-e2e` 在同一个 Compose 项目中构建一次镜像，先跑网页用例（CI 每条两次），再依次通过 HTTP API 和 MCP 跑相同的控制用例。每个阶段重建应用和目标桌面，避免沿用上次的数据库、鼠标位置或输入框内容。`--controls` 可跳过网页用例，Playwright 参数仅影响网页阶段。
+
+测试核对 OpenSSH 命令的实际输出，以及 xrdp 和 x11vnc 桌面收到的悬停、单击、双击、右键、中键、滚轮、拖拽、按键、快捷键和文本。VNC 测试还检查透明光标触发本地箭头及远端光标恢复。
+
+脚本退出时清理容器和数据卷。在 CI 下载 `container-e2e` 构件，本地查看 `tests/e2e/artifacts/` 或用 `E2E_ARTIFACTS_DIR` 指定目录。其中包含 Playwright 报告、失败追踪、各阶段 Compose 日志，以及 `screens/api/` 和 `screens/mcp/` 下的 GIF 和 PNG。动图由真实截图按操作顺序合成，帧间隔为演示设置。
 
 ## Running locally / 本地运行
 

@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches:
@@ -44,7 +45,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: ./tests/e2e/run.sh --repeat-each=2
+      - name: Verify the web app, HTTP API and MCP against SSH, RDP and VNC
+        run: ./tests/e2e/run.sh --repeat-each=2
       - uses: actions/upload-artifact@v7
         if: always()
         with:

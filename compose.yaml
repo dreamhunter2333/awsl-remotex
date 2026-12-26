@@ -4,6 +4,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
+    init: true
+    shm_size: 256mb
     ports:
       - "8080:8080"
     volumes:
@@ -12,6 +14,8 @@ services:
       - path: .env.oidc
         required: false
     environment:
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      MCP_ASSET_IDS: ${MCP_ASSET_IDS:-}
       AUTH_USERNAME: ${AUTH_USERNAME:-admin}
       AUTH_SESSION_TTL: ${AUTH_SESSION_TTL:-8h}
       AUTH_PASSWORD: ${AUTH_PASSWORD:-}

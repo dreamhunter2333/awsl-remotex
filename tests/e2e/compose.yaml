@@ -12,12 +12,16 @@ x-app-health: &app-health
 
 services:
   app:
+    init: true
+    shm_size: 256mb
     image: ${E2E_APP_IMAGE}
     build:
       context: ../..
       dockerfile: Dockerfile.dev
     environment:
       <<: *app-env
+      MCP_TOKEN: ${E2E_MCP_TOKEN:-}
+      SESSION_IDLE_TIMEOUT: ${E2E_IDLE_TIMEOUT:-24h}
       AUTH_USERNAME: e2e
       AUTH_PASSWORD: fixture-app-password
     healthcheck: *app-health
@@ -87,7 +91,7 @@ services:
           && chmod 644 /test-ca/root.crt
       interval: 2s
       timeout: 4s
-      retries: 30
+      retries: 60
     depends_on:
       - tinyauth
       - proxy-jwt-issuer
@@ -127,6 +131,8 @@ services:
 
   desktop:
     build: ./desktop
+    environment:
+      CONTROL_POINTER_TEST: ${CONTROL_POINTER_TEST:-0}
     init: true
     healthcheck:
       test:
@@ -144,6 +150,7 @@ services:
     init: true
     shm_size: 256mb
     environment:
+      MCP_TOKEN: ${E2E_MCP_TOKEN:-}
       CI: ${CI:-}
 
 volumes:

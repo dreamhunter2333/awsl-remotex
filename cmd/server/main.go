@@ -73,6 +73,8 @@ func main() {
 	assetService := assets.NewService(store, connector, guacdTester)
 	handler, err := httpapi.New(store, logger, httpapi.Config{
 		WebDir:             settings.WebDirectory,
+		MCPToken:           settings.MCPToken,
+		MCPAssetIDs:        settings.MCPAssetIDs,
 		GuacamoleUpstream:  settings.GuacamoleUpstream,
 		AssetService:       assetService,
 		GuacdTester:        guacdTester,

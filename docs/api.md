@@ -63,3 +63,40 @@ A connection ticket includes `url`, `expiresAt`, `protocol` and the `asset` snap
 Invalid test input returns HTTP 400. A valid probe returns HTTP 200 even if the target is unreachable. Successful latency measures time through the first display sync and excludes the two-second stability check. Test responses contain `reachable`, `latencyMs`, and `message`. An RDP probe that reaches the server also returns `loginUnverified: true`. Open an RDP session to verify sign-in. List assets and select the exact ID to look up a single asset.
 
 Guacamole itself is exposed through the authenticated `/guacamole/*` reverse proxy for the official browser SDK. That proxy is an implementation detail rather than a stable Awsl RemoteX API.
+
+## Remote control
+
+Use the existing login JWT in `Authorization: Bearer <JWT>` for all requests under `/api/control`. These endpoints require an active login even on a server that allows anonymous asset access. They work with MCP disabled. Each login has isolated connections. Logout or expiry closes them. MCP uses the same operations in process with its own token, asset scope and sessions.
+
+控制接口使用现有登录 JWT。未配置登录时，控制接口返回 401。即使同一用户再次登录，也不能读取前一个登录会话的桌面。注销或登录过期会关闭关联的连接。HTTP API 无需配置 MCP，网页现有的资产连接票据接口保持不变。
+
+| Method | Path | Body / 请求体 | MCP |
+| --- | --- | --- | --- |
+| GET | `/api/control/assets` | — | `list_assets` |
+| GET | `/api/control/sessions` | — | `list_sessions` |
+| POST | `/api/control/sessions` | `{"assetId":"<id>","width":1280,"height":800}` | `connect` |
+| POST | `/api/control/sessions/{id}/screenshot` | `{"showCursor":true,"waitMs":300}` or `{}` | `screenshot` |
+| POST | `/api/control/sessions/{id}/mouse` | `{"action":"move","x":230,"y":113}` | `mouse` |
+| POST | `/api/control/sessions/{id}/key` | `{"key":"Ctrl+C"}` | `press_key` |
+| POST | `/api/control/sessions/{id}/text` | `{"text":"hello"}` | `type_text` |
+| DELETE | `/api/control/sessions/{id}` | — | `disconnect` |
+
+Use the asset ID to connect, then put the returned `sessionId` in the path. Lists return JSON arrays. Connect, screenshot and input return `sessionId`, `assetId`, `name`, `protocol`, `width`, `height`, `cursor` and a base64 PNG in `image`. Disconnect returns `{"disconnected":true,"revoked":true}`. If all three revocation attempts fail, `revoked` is false and the upstream token may remain usable until expiry.
+
+连接时传资产 ID，后续请求将返回的 `sessionId` 放在 URL 路径中。连接尺寸可选，宽 640–2560，高 480–1600，默认 1280 × 800。截图和输入可指定 `waitMs`（0–5000 毫秒，默认 300）。文本最长 2000 个字符，换行会按回车。
+
+鼠标坐标以返回的 PNG 左上角为原点。`action` 支持 `move`、`click`、`double_click`、`drag`、`up` 和 `down`。拖动需要终点 `to: {x, y}`，滚轮步数 `steps` 为 1–20，按钮 `button` 可选 `left`、`middle`、`right`。`cursor` 可能为 null，非空时包含 `x`、`y`、`source` 和 `shape`。`source: input` 表示最后发送的位置，`remote` 表示远端上报的位置。截图默认标注热点，远端未提供光标图像时绘制本地箭头。`showCursor: false` 隐藏叠加标记。
+
+```sh
+base=https://remotex.example.com/api/control
+auth="Authorization: Bearer $JWT"
+curl -fsS -H "$auth" "$base/assets"
+id=$(curl -fsS -H "$auth" --json "{\"assetId\":\"$ASSET_ID\"}" "$base/sessions" | jq -r .sessionId)
+curl -fsS -H "$auth" --json '{"action":"move","x":230,"y":113}' "$base/sessions/$id/mouse" \
+  | jq -r .image | base64 -d > hover.png
+curl -fsS -H "$auth" -X DELETE "$base/sessions/$id"
+```
+
+Each login supports eight remote connections and one operation at a time. Idle connections expire after 15 minutes or `SESSION_IDLE_TIMEOUT`, whichever is shorter. HTTP and MCP share up to 16 renderers. The container runs Chromium without its own sandbox by default. Use trusted targets and review the [renderer settings](mcp.md#渲染进程).
+
+参数错误返回 400，资产或会话不可用返回 404，同一登录并发操作返回 409，渲染器容量不足返回 503。请使用 HTTPS，不要将截图或令牌写入公开日志。

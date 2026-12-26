@@ -7,3 +7,4 @@ web/node_modules
 tests/e2e/artifacts
 *.db
 *.log
+tests/e2e/node_modules

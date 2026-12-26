@@ -14,6 +14,7 @@ A focused browser workspace for SSH, RDP, and VNC. Assets live in one sidebar wh
 - Reconnect, disconnect, fullscreen, soft keyboard, and custom key combinations
 - Responsive layout, installable PWA, automatic updates, English and Chinese UI
 - Optional application authentication and local SQLite storage
+- Built-in [HTTP control API](docs/api.md#remote-control) and [network MCP endpoint](docs/mcp.md) for independent remote sessions, screenshots, pointer movement, and keyboard input
 
 Awsl RemoteX intentionally does not include recording, playback, approval workflows, command auditing, or an internal web proxy.
 
@@ -25,6 +26,8 @@ Docker with Compose 2.24 or later is required. A normal deployment does not requ
 services:
   awsl-remotex:
     image: ghcr.io/dreamhunter2333/awsl-remotex:latest
+    init: true
+    shm_size: 256mb
     ports:
       - "8080:8080"
     volumes:
@@ -33,6 +36,8 @@ services:
       - path: .env.oidc
         required: false
     environment:
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      MCP_ASSET_IDS: ${MCP_ASSET_IDS:-}
       AUTH_USERNAME: ${AUTH_USERNAME:-admin}
       AUTH_PASSWORD: ${AUTH_PASSWORD:-}
       PROXY_JWT_AUTH_ENABLED: ${PROXY_JWT_AUTH_ENABLED:-false}

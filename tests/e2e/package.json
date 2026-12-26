@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@playwright/test": "1.64.1"
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@playwright/test": "1.64.1",
+    "gifenc": "1.0.3",
+    "pngjs": "7.0.0"
   }
 }

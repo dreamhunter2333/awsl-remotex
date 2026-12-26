@@ -9,8 +9,10 @@ import (
 
 	"github.com/dreamhunter2333/awsl-remotex/internal/assets"
 	"github.com/dreamhunter2333/awsl-remotex/internal/auth"
+	"github.com/dreamhunter2333/awsl-remotex/internal/control"
 	"github.com/dreamhunter2333/awsl-remotex/internal/database"
 	"github.com/dreamhunter2333/awsl-remotex/internal/guacamole"
+	"github.com/dreamhunter2333/awsl-remotex/internal/remotemcp"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -29,6 +31,8 @@ type Server struct {
 }
 
 type Config struct {
+	MCPToken           string
+	MCPAssetIDs        string
 	WebDir             string
 	GuacamoleUpstream  string
 	AssetService       *assets.Service
@@ -64,8 +68,18 @@ func New(store *database.Store, logger *slog.Logger, config Config) (http.Handle
 	if server.sessionIdleTimeout <= 0 {
 		server.sessionIdleTimeout = 24 * time.Hour
 	}
+	controls := control.New(upstream, server.assets, server.auth, server.sessionIdleTimeout)
+	mcp, err := remotemcp.New(remotemcp.Config{
+		Token: config.MCPToken, AssetIDs: config.MCPAssetIDs,
+		Control: controls,
+	})
+	if err != nil {
+		return nil, err
+	}
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, middleware.Recoverer)
+	server.mountControls(router, controls)
+	router.Handle("/mcp", mcp)
 	router.Get("/api/health", server.health)
 	router.Get("/api/ready", server.ready)
 	router.Route("/api/auth", func(router chi.Router) {
