@@ -210,13 +210,16 @@ async function mouse(input: MouseInput & { sessionId: string }) {
   const reversed = asset.settings?.vnc?.wheelDirection === "reverse"
   const wheel = action === "up" || action === "down"
   const direction = (action === "up") !== reversed ? "up" : "down"
+  const paceWheel = wheel && asset.protocol === "vnc"
   const pressed = wheel ? direction : button
   const count = wheel ? steps : action === "double_click" ? 2 : 1
   for (let i = 0; i < count; i++) {
     state[pressed] = true
     send()
+    if (paceWheel) await delay(24)
     state[pressed] = false
     send()
+    if (paceWheel) await delay(24)
     if (action === "double_click") await delay(50)
   }
 }
