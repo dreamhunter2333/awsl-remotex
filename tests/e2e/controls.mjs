@@ -113,7 +113,21 @@ async function connect(protocol, token) {
   assert.ok((await call("list_assets", {})).some(item => item.id === asset.id))
   const { sessionId } = await call("connect", { assetId: asset.id, width: 960, height: 600 })
   assert.ok((await call("list_sessions", {})).some(item => item.sessionId === sessionId && item.assetId === asset.id))
-  return sessionId
+  return { sessionId, assetId: asset.id }
+}
+
+async function reconnectRDP(assetId) {
+  for (let round = 1; round <= 3; round++) {
+    const { sessionId } = await call("connect", { assetId, width: 960, height: 600 })
+    const point = { x: 120 + round * 20, y: 198 }
+    const { image } = await call("mouse", { sessionId, action: "move", ...point })
+    await waitForRemote("rdp/pointer", point)
+    const { width, height } = PNG.sync.read(Buffer.from(image.data, "base64"))
+    assert.deepEqual([width, height], [960, 600])
+    assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
+    assert.deepEqual(await call("list_sessions", {}), [])
+    console.log(mode, "RDP reconnect", round, "passed")
+  }
 }
 
 async function testDesktop(protocol, sessionId) {
@@ -220,7 +234,7 @@ if (mode === "api") {
 try {
   const other = await post("/api/auth/login", credentials)
   for (const protocol of ["ssh", "rdp", "vnc"]) {
-    const sessionId = await connect(protocol, token)
+    const { sessionId, assetId } = await connect(protocol, token)
     const path = "/sessions/" + sessionId
     assert.deepEqual(await (await request("/sessions", "GET", undefined, other.token)).json(), [])
     assert.equal((await request(path + "/screenshot", "POST", {}, other.token)).status, 404)
@@ -237,6 +251,7 @@ try {
     }
     await testDesktop(protocol, sessionId)
     assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
+    if (protocol === "rdp") await reconnectRDP(assetId)
   }
   assert.deepEqual(await call("list_sessions", {}), [])
   assert.equal((await fetch(base + "/api/auth/session", {

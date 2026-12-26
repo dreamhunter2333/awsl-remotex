@@ -26,7 +26,6 @@ Docker with Compose 2.24 or later is required. A normal deployment does not requ
 services:
   awsl-remotex:
     image: ghcr.io/dreamhunter2333/awsl-remotex:latest
-    init: true
     shm_size: 256mb
     ports:
       - "8080:8080"

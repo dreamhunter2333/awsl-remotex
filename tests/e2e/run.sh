@@ -55,6 +55,18 @@ for stage in api mcp; do
   fi
   compose up --detach --no-build --wait --wait-timeout 150 app open-app desktop
   compose run --name "$runner" --no-deps --entrypoint node tests controls.mjs "$stage"
+  compose exec -T app sh -ec '
+    for attempt in $(seq 1 50); do
+      processes=$(ps -o pid,ppid,stat,comm)
+      if ! echo "$processes" | grep -Eq "[[:space:]](Z|chromium|chrome)"; then
+        echo "No renderer processes or zombies remain"
+        exit 0
+      fi
+      sleep 0.2
+    done
+    echo "$processes" >&2
+    exit 1
+  '
   if [ "$stage" = api ]; then
     collect
     compose rm -s -f -v app desktop
