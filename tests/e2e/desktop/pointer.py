@@ -8,7 +8,7 @@ output = Path(f"/tmp/{protocol}-pointer.json")
 state = {"presses": 0, "releases": 0, "clicks": 0, "doubles": 0, "dropped": False,
          "middle": 0, "right": 0, "up": 0, "down": 0}
 root = tk.Tk()
-root.overrideredirect(True)
+root.attributes("-fullscreen", True)
 root.geometry("960x600+0+0")
 canvas = tk.Canvas(root, bg="#f7f8fb", highlightthickness=0, cursor="left_ptr")
 canvas.pack(fill="both", expand=True)
@@ -113,6 +113,7 @@ def clear(event):
 
 def open_window(event):
     window = tk.Toplevel(root)
+    window.transient(root)
     window.title("RemoteX window drag")
     window.geometry("340x180+120+100")
     position = tk.Label(window, bg=ink, fg="white", font=("DejaVu Sans", 16))
@@ -135,8 +136,7 @@ def open_window(event):
     window.protocol("WM_DELETE_WINDOW", close)
 
 
-if protocol == "rdp":
-    root.bind("<F8>", open_window)
+root.bind("<F8>", open_window)
 for sequence in ("<Motion>", "<ButtonPress-1>", "<ButtonRelease-1>"):
     canvas.bind(sequence, update)
 canvas.bind("<Double-Button-1>", double_click)
@@ -145,6 +145,5 @@ for number in (2, 3, 4, 5):
 entry.bind("<KeyRelease>", key)
 entry.bind("<Control-k>", clear)
 root.update()
-entry.focus_force()
 save()
 root.mainloop()

@@ -65,6 +65,14 @@ async function expectConnected(page: Page, name: string) {
   await expect(page.getByRole("tabpanel").locator("canvas").first()).toBeVisible()
 }
 
+async function connectFixture(page: Page, request: APIRequestContext, asset: ReturnType<typeof fixtureAsset>) {
+  const connections = async () => (await (await request.get(`${desktop}/rdp`)).json()).accepted
+  const before = asset.protocol === "rdp" ? await connections() : undefined
+  await assetButton(page, asset.name).dblclick()
+  await expectConnected(page, asset.name)
+  if (before !== undefined) await expect.poll(connections).toBeGreaterThan(before)
+}
+
 function watchTunnels(page: Page) {
   const frames: string[] = []
   let opened = 0
@@ -352,12 +360,22 @@ for (const protocol of ["ssh", "vnc", "rdp"] as const) {
         }
         await dialog.getByRole("button", { name: "Cancel" }).click()
       }
-      await assetButton(page, asset.name).dblclick()
-      await expectConnected(page, asset.name)
+      await connectFixture(page, request, asset)
       await page.getByRole("tabpanel").locator("textarea").focus()
       const beforeKey = tunnels.frames.length
       await page.keyboard.press("a")
       await expect.poll(() => tunnels.frames.slice(beforeKey).some((frame) => frame.includes("3.key"))).toBe(true)
+
+      await clipboardButton(page).click()
+      const dialog = page.getByRole("dialog", { name: "Clipboard" })
+      const beforeClipboard = tunnels.frames.length
+      const text = `RemoteX ${randomUUID()}`
+      await dialog.getByRole("textbox", { name: "Clipboard" }).fill(text)
+      await expect.poll(() => tunnels.frames.slice(beforeClipboard).some((frame) => frame.includes("9.clipboard"))).toBe(true)
+      await dialog.getByRole("button", { name: "Close" }).click()
+      if (protocol === "rdp") {
+        await expect.poll(async () => (await request.get(`${desktop}/rdp/clipboard`)).text()).toBe(text)
+      }
 
       const beforeResize = tunnels.frames.length
       const canvas = page.getByRole("tabpanel").locator("canvas").first()
@@ -367,13 +385,6 @@ for (const protocol of ["ssh", "vnc", "rdp"] as const) {
       if (protocol === "rdp") {
         await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width)).toBeLessThan(originalWidth)
       }
-
-      await clipboardButton(page).click()
-      const dialog = page.getByRole("dialog", { name: "Clipboard" })
-      const beforeClipboard = tunnels.frames.length
-      await dialog.getByRole("textbox", { name: "Clipboard" }).fill("RemoteX E2E clipboard")
-      await expect.poll(() => tunnels.frames.slice(beforeClipboard).some((frame) => frame.includes("9.clipboard"))).toBe(true)
-      await dialog.getByRole("button", { name: "Close" }).click()
 
       await page.getByRole("button", { name: "Reconnect" }).click()
       await expect.poll(tunnels.opened).toBe(2)
@@ -456,12 +467,7 @@ for (const protocol of ["vnc", "rdp"] as const) {
     try {
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
       await signIn(page)
-      const rdpBefore = protocol === "rdp" ? await (await request.get(`${desktop}/rdp`)).json() : undefined
-      await assetButton(page, asset.name).dblclick()
-      await expectConnected(page, asset.name)
-      if (rdpBefore) {
-        await expect.poll(async () => (await (await request.get(`${desktop}/rdp`)).json()).accepted).toBeGreaterThan(rdpBefore.accepted)
-      }
+      await connectFixture(page, request, asset)
       await clipboardButton(page).click()
       const editor = page.getByRole("dialog", { name: "Clipboard" }).getByRole("textbox", { name: "Clipboard" })
       const localText = `browser ${randomUUID()}`
@@ -470,7 +476,7 @@ for (const protocol of ["vnc", "rdp"] as const) {
 
       const remoteText = `desktop ${randomUUID()}`
       await expect.poll(async () => (await request.put(clipboardURL, { data: remoteText })).status()).toBe(204)
-      expect(await (await request.get(clipboardURL)).text()).toBe(remoteText)
+      await expect.poll(async () => (await request.get(clipboardURL)).text()).toBe(remoteText)
       await expect(editor).toHaveValue(remoteText, { timeout: 25_000 })
     } finally {
       await request.delete(`/api/assets/${id}`, { headers })
@@ -736,8 +742,7 @@ test("RDP audio is muted by default, plays on click, and mutes on reconnect", as
 
   try {
     await signIn(page)
-    await assetButton(page, asset.name).dblclick()
-    await expectConnected(page, asset.name)
+    await connectFixture(page, request, asset)
     const sound = page.getByRole("button", { name: "Audio", exact: true })
     await expect(sound).toHaveAttribute("aria-pressed", "false")
     await expect.poll(async () => (await request.post(`${desktop}/rdp/audio`)).status()).toBe(204)

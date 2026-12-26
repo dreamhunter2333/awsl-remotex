@@ -130,11 +130,12 @@ async function reconnectRDP(assetId) {
   }
 }
 
-async function testWindowDrag(sessionId) {
+async function testWindowDrag(protocol, sessionId) {
   const gif = gifenc.GIFEncoder()
+  const pointer = protocol + "/pointer"
   const press = key => call("press_key", { sessionId, key, waitMs: 500 })
   frame(gif, (await press("F8")).image)
-  let { windowX, windowY } = await waitForRemote("rdp/pointer", { windowOpen: true })
+  let { windowX, windowY } = await waitForRemote(pointer, { windowOpen: true })
 
   for (let i = 0; i <= 10; i++) {
     const x = windowX + 158
@@ -145,14 +146,14 @@ async function testWindowDrag(sessionId) {
     const { image } = await call("mouse", { sessionId, action: "drag", x, y, to })
     windowX += dx
     windowY += dy
-    await waitForRemote("rdp/pointer", { windowX, windowY })
+    await waitForRemote(pointer, { windowX, windowY })
     frame(gif, image, i < 9 ? 140 : 800)
   }
 
   frame(gif, (await press("Alt+F4")).image)
-  await waitForRemote("rdp/pointer", { windowOpen: false })
-  await saveGif(gif, "rdp-window-drag")
-  console.log(mode, "RDP window moved 11 times and closed")
+  await waitForRemote(pointer, { windowOpen: false })
+  await saveGif(gif, protocol + "-window-drag")
+  console.log(mode, protocol.toUpperCase(), "window moved 11 times and closed")
 }
 
 async function testDesktop(protocol, sessionId) {
@@ -216,6 +217,7 @@ async function testDesktop(protocol, sessionId) {
     console.log(protocol, name, expected)
   }
 
+  await call("mouse", { sessionId, action: "click", x: 280, y: 534 })
   await keyboard("type_text", { text: "RemoteX 42!" }, { text: "RemoteX 42!" })
   await keyboard("press_key", { key: "Backspace" }, { key: "BackSpace", text: "RemoteX 42" })
   await keyboard("press_key", { key: "Ctrl+K" }, { shortcut: "Ctrl+K", text: "" })
@@ -275,7 +277,7 @@ try {
       assert.equal((await request(path + "/mouse", "POST", { ...move, sessionId })).status, 400)
     }
     await testDesktop(protocol, sessionId)
-    if (protocol === "rdp") await testWindowDrag(sessionId)
+    await testWindowDrag(protocol, sessionId)
     assert.deepEqual(await call("disconnect", { sessionId }), { disconnected: true, revoked: true })
     if (protocol === "rdp") await reconnectRDP(assetId)
   }

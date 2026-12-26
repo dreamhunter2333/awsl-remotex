@@ -2,14 +2,14 @@
 
 ## Toolchain / 工具链
 
-- Go 1.26.11, as declared by [go.mod](../go.mod)
-- Node.js 24, as declared by [.node-version](../.node-version)
-- pnpm 11.22.0, as declared by [web/package.json](../web/package.json)
+- Go 1.27.5, as declared by [go.mod](../go.mod)
+- Node.js 26, as declared by [.node-version](../.node-version)
+- pnpm 12.31.0, as declared by [web/package.json](../web/package.json)
 
-Enable Corepack and install the frontend dependencies:
+Install the pinned pnpm version and frontend dependencies:
 
 ```bash
-corepack enable
+npm install --global --ignore-scripts "$(node -p 'require("./web/package.json").packageManager')"
 pnpm --dir web install --frozen-lockfile
 ```
 
@@ -41,7 +41,7 @@ PR、主分支推送和版本发布共用 CI。`container-e2e` 在同一个 Comp
 
 测试核对 OpenSSH 命令的实际输出，以及 xrdp 和 x11vnc 桌面收到的悬停、单击、双击、右键、中键、滚轮、拖拽、按键、快捷键和文本。VNC 测试还检查透明光标触发本地箭头及远端光标恢复。
 
-在 xrdp 桌面上，HTTP API 和 MCP 分别打开由 Xfwm4 管理的窗口，连续拖动标题栏 10 次，再一次拖回原位并关闭。每次只发送一条拖动指令，按远端窗口的实际坐标判定是否成功。过程保存在 `rdp-window-drag.gif`。
+在 xrdp 和 x11vnc 桌面上，HTTP API 和 MCP 分别打开由 Xfwm4 管理的窗口，连续拖动标题栏 10 次，再一次拖回原位并关闭。每次只发送一条拖动指令，按远端窗口的实际坐标判定是否成功。过程分别保存在 `rdp-window-drag.gif` 和 `vnc-window-drag.gif`。
 
 主容器保留镜像入口并使用只读根文件系统。HTTP API 和 MCP 各额外重连同一台 xrdp 三次，每轮核对鼠标位置、截图、令牌撤销和会话列表。每个阶段结束后，若容器内仍有 Chromium、Crashpad 或僵尸进程，测试将失败。
 

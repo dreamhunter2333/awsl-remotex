@@ -40,14 +40,17 @@ class Fixture(BaseHTTPRequestHandler):
             xrdp = Path("/var/log/xrdp.log").read_text()
             self.reply(200, dumps({
                 "failed": sesman.count("AUTHFAIL: user=fixture "),
-                "accepted": xrdp.count("xrdp_wm_log_msg: login successful for user fixture "),
+                "accepted": xrdp.count("connected to Xorg_pid="),
             }).encode())
             return
         xclip = self.clipboard()
         if xclip is None:
             self.reply(404)
             return
-        result = run([*xclip, "-out"], capture_output=True, timeout=3)
+        try:
+            result = run([*xclip, "-out"], capture_output=True, timeout=3)
+        except TimeoutExpired:
+            return self.reply(503, b"Clipboard read timed out")
         self.reply(200 if result.returncode == 0 else 404, result.stdout)
 
     def do_POST(self):
@@ -72,7 +75,10 @@ class Fixture(BaseHTTPRequestHandler):
             self.reply(404)
             return
         text = self.rfile.read(int(self.headers["Content-Length"]))
-        result = run([*xclip, "-in"], input=text, stdout=DEVNULL, stderr=DEVNULL, timeout=3)
+        try:
+            result = run([*xclip, "-in"], input=text, stdout=DEVNULL, stderr=DEVNULL, timeout=3)
+        except TimeoutExpired:
+            return self.reply(503, b"Clipboard write timed out")
         self.reply(204 if result.returncode == 0 else 503)
 
     def reply(self, status, body=b""):

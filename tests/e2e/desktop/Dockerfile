@@ -1,9 +1,9 @@
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
-RUN printf '%s\n' 'deb http://deb.debian.org/debian bookworm-backports main' > /etc/apt/sources.list.d/backports.list \
-    && apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends dbus-x11 iproute2 netcat-openbsd openssh-server python3 python3-tk fonts-dejavu-core x11vnc xauth xclip xfwm4 xorgxrdp xrdp xterm xvfb \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -t bookworm-backports pipewire pipewire-bin pipewire-module-xrdp wireplumber \
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        dbus-x11 fonts-dejavu-core iproute2 netcat-openbsd openssh-server pipewire pipewire-bin \
+        pipewire-module-xrdp python3 python3-tk wireplumber x11vnc xauth xclip xfwm4 xorgxrdp xrdp xterm xvfb \
     && useradd -m -s /bin/bash fixture \
     && echo 'fixture:fixture-password' | chpasswd \
     && adduser xrdp ssl-cert \
@@ -11,6 +11,6 @@ RUN printf '%s\n' 'deb http://deb.debian.org/debian bookworm-backports main' > /
 
 COPY start.sh /usr/local/bin/start-desktop
 COPY rdp-session.sh /etc/xrdp/startwm.sh
-COPY fixture.py pointer.py /usr/local/bin/
+COPY fixture.py pointer.py pointer-session.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/start-desktop
 ENTRYPOINT ["/usr/local/bin/start-desktop"]
