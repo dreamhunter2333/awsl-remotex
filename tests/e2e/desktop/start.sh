@@ -9,6 +9,8 @@ x11vnc -storepasswd fixture /run/vnc-password
 size=1280x900
 if [ "${CONTROL_POINTER_TEST:-}" = 1 ]; then
     size=960x600
+    # Keep individual wheel events observable in the pointer fixture.
+    set -- -noscr
     cat > /etc/xrdp/startwm.sh <<'EOF'
 #!/bin/sh
 exec dbus-run-session -- sh /usr/local/bin/pointer-session.sh rdp
@@ -29,4 +31,4 @@ else
 fi
 python3 /usr/local/bin/fixture.py &
 export X11VNC_AVOID_WINDOWS=never
-exec x11vnc -display :99 -rfbauth /run/vnc-password -forever -shared -noxdamage -noprimary -nosetprimary
+exec x11vnc "$@" -display :99 -rfbauth /run/vnc-password -forever -shared -noxdamage -noprimary -nosetprimary
