@@ -4,7 +4,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    init: true
     shm_size: 256mb
     ports:
       - "8080:8080"

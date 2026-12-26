@@ -2,6 +2,10 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.44 - 2026-12-26
+
+- Reap Chromium and Crashpad child processes after HTTP API and MCP sessions close. Both container images now include Tini, so Kubernetes and Docker deployments can use the image entrypoint without a separate init process.
+
 ## v0.2.43 - 2026-12-26
 
 - Control saved SSH, RDP and VNC machines without opening the web app. The [HTTP API](docs/api.md#remote-control) and [network MCP endpoint](docs/mcp.md) share the same controls in the RemoteX server.
