@@ -85,6 +85,8 @@ Use the asset ID to connect, then put the returned `sessionId` in the path. List
 
 连接时传资产 ID，后续请求将返回的 `sessionId` 放在 URL 路径中。连接尺寸可选，宽 640–2560，高 480–1600，默认 1280 × 800。截图和输入可指定 `waitMs`（0–5000 毫秒，默认 300）。文本最长 2000 个字符，换行会按回车。
 
+`drag` 会分步移动指针，整个动作约需 330 毫秒。`waitMs` 从松开鼠标后开始计算。拖动窗口后可核对截图中的窗口位置，仅凭指针坐标无法确认窗口是否移动。
+
 鼠标坐标以返回的 PNG 左上角为原点。`action` 支持 `move`、`click`、`double_click`、`drag`、`up` 和 `down`。拖动需要终点 `to: {x, y}`，滚轮步数 `steps` 为 1–20，按钮 `button` 可选 `left`、`middle`、`right`。`cursor` 可能为 null，非空时包含 `x`、`y`、`source` 和 `shape`。`source: input` 表示最后发送的位置，`remote` 表示远端上报的位置。截图默认标注热点，远端未提供光标图像时绘制本地箭头。`showCursor: false` 隐藏叠加标记。
 
 ```sh

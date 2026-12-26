@@ -2,6 +2,10 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.45 - 2026-12-26
+
+- Fix intermittent RDP window drags through the HTTP API and MCP. The shared renderer now spaces out mouse events so the remote window manager can start and finish the drag before the button is released.
+
 ## v0.2.44 - 2026-12-26
 
 - Reap Chromium and Crashpad child processes after HTTP API and MCP sessions close. Both container images now include Tini, so Kubernetes and Docker deployments can use the image entrypoint without a separate init process.

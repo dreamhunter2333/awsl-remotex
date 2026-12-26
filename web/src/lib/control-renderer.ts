@@ -130,11 +130,15 @@ function drawPointer(canvas: HTMLCanvasElement, session: Session, cursor: NonNul
   ctx.fill(arrow)
 }
 
+function scheduleDisconnect(id: string) {
+  return window.setTimeout(() => void disconnect(id), idleMs)
+}
+
 async function screenshot(id: string, waitMs = 300, showCursor = true) {
   window.clearTimeout(active(id).idleTimer)
   await delay(waitMs)
   const session = active(id)
-  session.idleTimer = window.setTimeout(() => void disconnect(id), idleMs)
+  session.idleTimer = scheduleDisconnect(id)
   const result = info(id, session)
   const canvas = session.client.getDisplay().flatten()
   if (showCursor && result.cursor) drawPointer(canvas, session, result.cursor)
@@ -160,7 +164,7 @@ function typeText(id: string, text: string) {
 
 type Point = { x: number; y: number }
 
-function mouse({ sessionId, x, y, action, to, button = "left", steps = 3 }: Point & {
+async function mouse({ sessionId, x, y, action, to, button = "left", steps = 3 }: Point & {
   sessionId: string; action: string; to?: Point; button?: "left" | "right" | "middle"; steps?: number
 }) {
   const session = active(sessionId)
@@ -174,6 +178,26 @@ function mouse({ sessionId, x, y, action, to, button = "left", steps = 3 }: Poin
   session.position = "input"
   send()
   if (action === "move") return
+  if (action === "drag" && to) {
+    window.clearTimeout(session.idleTimer)
+    await delay(40)
+    state[button] = true
+    try {
+      send()
+      await delay(60)
+      for (let step = 1; step <= 12; step++) {
+        state.x = Math.round(x + (to.x - x) * step / 12)
+        state.y = Math.round(y + (to.y - y) * step / 12)
+        send()
+        await delay(step === 12 ? 50 : 16)
+      }
+    } finally {
+      if (sessions.has(sessionId)) session.idleTimer = scheduleDisconnect(sessionId)
+      state[button] = false
+      send()
+    }
+    return
+  }
   const reversed = asset.settings?.vnc?.wheelDirection === "reverse"
   const wheel = action === "up" || action === "down"
   const direction = (action === "up") !== reversed ? "up" : "down"
@@ -182,13 +206,6 @@ function mouse({ sessionId, x, y, action, to, button = "left", steps = 3 }: Poin
   for (let i = 0; i < count; i++) {
     state[pressed] = true
     send()
-    if (action === "drag" && to) {
-      for (let step = 1; step <= 12; step++) {
-        state.x = Math.round(x + (to.x - x) * step / 12)
-        state.y = Math.round(y + (to.y - y) * step / 12)
-        send()
-      }
-    }
     state[pressed] = false
     send()
   }
@@ -201,8 +218,8 @@ const operations = {
   list_sessions: listSessions,
   disconnect: ({ sessionId }: Screen) => disconnect(sessionId),
   screenshot: ({ sessionId, waitMs, showCursor }: Screen) => screenshot(sessionId, waitMs, showCursor),
-  mouse(input: Screen & Parameters<typeof mouse>[0]) {
-    mouse(input)
+  async mouse(input: Screen & Parameters<typeof mouse>[0]) {
+    await mouse(input)
     return screenshot(input.sessionId, input.waitMs)
   },
   press_key({ sessionId, key: chord, waitMs }: Screen & { key: string }) {
