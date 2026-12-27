@@ -42,6 +42,18 @@ func choice(values ...any) *jsonschema.Schema {
 
 func coordinate() *jsonschema.Schema { return integer(0, 65535) }
 
+func captureObject(props properties, required ...string) *jsonschema.Schema {
+	props["capture"] = &jsonschema.Schema{Type: "boolean"}
+	props["showCursor"] = &jsonschema.Schema{Type: "boolean"}
+	props["format"] = choice("jpeg", "png", "webp")
+	props["quality"] = integer(1, 100)
+	props["waitMs"] = wait
+	props["region"] = object(properties{
+		"x": coordinate(), "y": coordinate(), "width": integer(1, 65535), "height": integer(1, 65535),
+	}, "x", "y", "width", "height")
+	return object(props, required...)
+}
+
 var (
 	session      = &jsonschema.Schema{Type: "string", Pattern: `^[a-f0-9-]{36}$`}
 	wait         = integer(0, 5000)
@@ -51,7 +63,7 @@ var (
 	steps        = integer(1, 20)
 	ListAssets   = operation("list_assets", object(nil))
 	ListSessions = operation("list_sessions", object(nil))
-	Connect      = operation("connect", object(properties{
+	Connect      = operation("connect", captureObject(properties{
 		"assetId": {Type: "string", Pattern: assetID.String()}, "width": integer(640, 2560), "height": integer(480, 1600),
 	}, "assetId"))
 	Screenshot = operation("screenshot", object(properties{
@@ -68,7 +80,7 @@ var (
 	TypeText = operation("type_text", object(properties{
 		"sessionId": session, "waitMs": wait, "text": text,
 	}, "sessionId", "text"))
-	Computer = operation("computer", object(properties{
+	Computer = operation("computer", captureObject(properties{
 		"sessionId": session,
 		"actions": {Type: "array", MaxItems: new(12), Items: &jsonschema.Schema{AnyOf: []*jsonschema.Schema{
 			object(properties{"action": choice("move", "click", "double_click"), "x": coordinate(), "y": coordinate(), "button": choice("left", "middle", "right")}, "action", "x", "y"),
@@ -78,10 +90,7 @@ var (
 			object(properties{"action": choice("type"), "text": text}, "action", "text"),
 			object(properties{"action": choice("wait"), "ms": integer(1, 1000)}, "action", "ms"),
 		}}},
-		"capture": {Type: "boolean"}, "showCursor": {Type: "boolean"},
-		"format": choice("jpeg", "png", "webp"), "quality": integer(1, 100),
-		"waitFor": choice("auto", "none"), "timeoutMs": integer(1, 5000), "waitMs": wait,
-		"region": object(properties{"x": coordinate(), "y": coordinate(), "width": integer(1, 65535), "height": integer(1, 65535)}, "x", "y", "width", "height"),
+		"waitFor": choice("auto", "none"), "timeoutMs": integer(1, 5000),
 	}, "sessionId", "actions"))
 	Disconnect = operation("disconnect", object(properties{"sessionId": session}, "sessionId"))
 )

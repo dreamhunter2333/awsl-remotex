@@ -46,10 +46,11 @@ async function disconnect(id: string) {
   return { disconnected: true, revoked: await disconnectRemote(id) }
 }
 
-async function connect({ asset, auth, tunnelTicket, sessionId, width = 1280, height = 800 }: {
+async function connect(input: CaptureOptions & {
   asset: Asset; auth: GuacamoleAuthResponse; tunnelTicket?: string; sessionId: string; width?: number; height?: number
 }) {
   if (sessions.size >= 8) throw new Error("Disconnect a session first")
+  const { asset, auth, tunnelTicket, sessionId, width = 1280, height = 800, waitMs = 300 } = input
   const signal = AbortSignal.timeout(25_000)
   const tunnel = new sdk.WebSocketTunnel("/guacamole/websocket-tunnel")
   const client = new sdk.Client(tunnel)
@@ -92,7 +93,11 @@ async function connect({ asset, auth, tunnelTicket, sessionId, width = 1280, hei
     })
     signal.onabort = null
     client.onsync = null
-    return await screenshot(sessionId, 300)
+    if (waitMs) await delay(waitMs)
+    checkRegion(session, input.region)
+    const result = captureResult(sessionId, input)
+    session.idleTimer = scheduleDisconnect(sessionId)
+    return result
   } catch (error) {
     await disconnect(sessionId)
     throw error
@@ -229,15 +234,17 @@ type Screen = { sessionId: string; waitMs?: number; showCursor?: boolean }
 type Region = Point & { width: number; height: number }
 type Action = MouseInput | { action: "key"; key: string } | { action: "type"; text: string } | { action: "wait"; ms: number }
 type CaptureOptions = {
+  capture?: boolean
+  waitMs?: number
   showCursor?: boolean
   format?: "jpeg" | "png" | "webp"
   quality?: number
   region?: Region
 }
 
-type Computer = Screen & CaptureOptions & {
+type Computer = CaptureOptions & {
+  sessionId: string
   actions: Action[]
-  capture?: boolean
   waitFor?: "auto" | "none"
   timeoutMs?: number
 }
@@ -272,6 +279,13 @@ function encode(session: Session, cursor: ReturnType<typeof info>["cursor"], opt
   const image = canvas.toDataURL(mimeType, quality / 100).split(",")[1]
   if (!image) throw new Error("Frame unavailable")
   return { image, mimeType }
+}
+
+function captureResult(sessionId: string, options: CaptureOptions) {
+  const session = active(sessionId)
+  const result = info(sessionId, session)
+  if (options.capture === false) return result
+  return { ...result, ...encode(session, result.cursor, options), region: options.region }
 }
 
 function pixels(canvas: HTMLCanvasElement) {
@@ -367,9 +381,7 @@ async function computer(input: Computer) {
     await sendActions(input)
     if (capture && waitMs) await delay(waitMs)
   }
-  const result = { ...info(sessionId, active(sessionId)), executed: actions.length, ...status }
-  if (!capture) return result
-  return { ...result, ...encode(session, result.cursor, input), region }
+  return { ...captureResult(sessionId, input), executed: actions.length, ...status }
 }
 
 async function duringInput<T>(id: string, send: () => Promise<T>) {
