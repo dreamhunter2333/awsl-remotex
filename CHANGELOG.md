@@ -2,6 +2,10 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.49 - 2026-12-27
+
+- Help MCP clients decide when to batch predictable actions and use `capture: false` for intermediate batches. The updated guidance explains when to pause for a visual check and how to verify repeated drags.
+
 ## v0.2.48 - 2026-12-27
 
 - Guide MCP clients to reuse the first screenshot, batch known actions with `computer`, and request only the region they need to inspect. Use `capture: false` when a dispatch receipt is enough.
