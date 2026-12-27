@@ -39,14 +39,16 @@ MCP 令牌独立于网页认证。使用密码、OIDC、代理 JWT 或关闭网�
 | `list_assets` | 取得允许访问的资产 ID、名称、分组、协议和凭据配置状态。 |
 | `connect` | 传入 `assetId`，可选 `width`、`height`，默认请求 1280 × 800。返回独立的 `sessionId`、实际尺寸和 PNG。 |
 | `list_sessions` | 查看当前 MCP 客户端的连接和指针位置。 |
-| `screenshot` | 传入 `sessionId` 获取新截图。设置 `showCursor: false` 可隐藏本地标记，画面自带的鼠标仍会保留。 |
-| `computer` | 一次发送最多 12 个动作，只在最后返回一张截图。支持只回执、自动等待、区域截图和 JPEG、WebP、PNG。 |
+| `computer` | AI 操作和截图的首选。每批最多 12 个动作，默认只返回最后一张 JPEG。支持只回执、自动等待、区域截图和 WebP、PNG。 |
+| `screenshot` | 传入 `sessionId` 获取全屏 PNG。设置 `showCursor: false` 可隐藏本地标记，画面自带的鼠标仍会保留。 |
 | `mouse` | 使用 `sessionId`、`action`、`x`、`y`。支持 `move`、`click`、`double_click`、`drag` 和滚轮 `up`、`down`。拖动时用 `to` 指定终点，滚轮用 `steps` 指定步数，`button` 可选 `left`、`middle`、`right`。 |
 | `press_key` | 传入 `sessionId` 和 `key`，例如 `Enter`、`Ctrl+C` 或 `Alt+Tab`。 |
 | `type_text` | 传入 `sessionId` 和 `text`，最多 2000 个字符。换行会按回车。字符支持取决于远端键盘布局和协议。 |
 | `disconnect` | 传入 `sessionId` 断开连接并撤销 Guacamole 令牌。若三次请求均失败，返回 `revoked: false`，令牌可能仍然有效。 |
 
-先用 `mouse` 悬停，等待提示浮现，再核对截图中的蓝白圆环和返回的 `cursor`。确认目标后可用相同坐标调用 `click`。坐标从原始截图左上角的 (0, 0) 起算。单独调用 `mouse`、`press_key`、`type_text` 都返回新截图，`waitMs` 控制截图前的等待时间，默认 300 毫秒，最多 5000 毫秒。
+先看 `connect` 返回的首图，后续复用同一个 `sessionId`。目标明确时直接用 `computer` 点击。需要看悬停提示时，先单独发送 `move`，核对提示和指针后再点击。只需查询已知指针位置时用 `list_sessions`，无需取图。
+
+单独调用 `mouse`、`press_key`、`type_text` 都会返回全屏 PNG，`waitMs` 控制截图前的等待时间，默认 300 毫秒，最多 5000 毫秒。
 
 滚轮的 `steps` 表示发送的步数。实际滚动距离取决于远端系统和应用，精确定位时请少量滚动并核对截图。
 
@@ -61,7 +63,7 @@ MCP 令牌独立于网页认证。使用密码、OIDC、代理 JWT 或关闭网�
 
 ### 让 AI 连续操作
 
-需要看图决定下一步时结束当前批次。例如确认搜索框已聚焦后，可以一次输入文字并按回车。
+把不依赖中间画面的动作放进同一次 `computer` 调用。需要看图决定下一步时结束当前批次。已知变化位置时用 `region` 覆盖预期结果。例如在已聚焦的搜索框输入文字并按回车，只查看下方的结果区。
 
 ```json
 {
@@ -69,12 +71,25 @@ MCP 令牌独立于网页认证。使用密码、OIDC、代理 JWT 或关闭网�
   "actions": [
     {"action": "type", "text": "RemoteX"},
     {"action": "key", "key": "Enter"}
-  ]
+  ],
+  "region": {"x": 100, "y": 180, "width": 480, "height": 160}
+}
+```
+
+区域左上角是全屏坐标。在这个例子中，如果搜索结果位于局部截图的 (30, 20)，点击时用 (130, 200)。返回的 `cursor` 已经是全屏坐标，无需再加偏移。若目标可能出现在其他位置，用 `actions: []` 且省略 `region` 重新查看全屏。
+
+如果只需把指针移开，无需确认画面，可以只收回执。
+
+```json
+{
+  "sessionId": "<connect 返回的 sessionId>",
+  "actions": [{"action": "move", "x": 20, "y": 40}],
+  "capture": false
 }
 ```
 
 - 默认从首个动作开始检测画面变化。末步发出后等待画面稳定 80 毫秒，最多等 1000 毫秒。返回一张 JPEG，默认质量 85。用 `waitMs` 指定固定截图延迟，或用 `waitFor: "none"` 立即截图。
-- `capture: false` 跳过等待和截图，只返回发送回执。动作中的 `wait` 和拖拽节奏仍然生效。
+- `capture: false` 跳过画面观察和截图，动作中的 `wait` 和拖拽节奏仍然生效。回执只能确认动作已发送。若下一步依赖操作结果，保留本批截图并检查目标，避免紧接着额外请求一次截图。
 - 用 `actions: []` 单独观察。读小字时可加 `format: "png"` 和 `region: {"x":100,"y":50,"width":300,"height":200}`。操作坐标、指针和屏幕尺寸仍使用全屏像素。
 - `executed` 是执行的步骤数。`changed` 表示观察到画面变化，未检测时为 null。`timedOut` 表示等待到期，仍会返回当时的截图。变化可能来自其他窗口，请核对目标，避免自动重放。详见[共享参数表](api.md#batched-input-and-observation--批量操作和截图)。
 
