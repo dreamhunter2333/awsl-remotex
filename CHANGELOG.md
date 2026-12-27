@@ -2,6 +2,11 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.48 - 2026-12-27
+
+- Guide MCP clients to reuse the first screenshot, batch known actions with `computer`, and request only the region they need to inspect. Use `capture: false` when a dispatch receipt is enough.
+- Clarify how to translate cropped coordinates and check the screen before retrying input. Existing tools, HTTP endpoints and interactive web sessions keep their current behavior.
+
 ## v0.2.47 - 2026-12-27
 
 - Run up to 12 actions per request with the HTTP control API and MCP `computer` tool. Return one JPEG, PNG or WebP screenshot, capture a region, or skip capture for an input receipt. Existing single-action tools keep their PNG responses.
