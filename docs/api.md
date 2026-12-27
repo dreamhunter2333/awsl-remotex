@@ -82,19 +82,21 @@ Use the existing login JWT in `Authorization: Bearer <JWT>` for all requests und
 | POST | `/api/control/sessions/{id}/text` | `{"text":"hello"}` | `type_text` |
 | DELETE | `/api/control/sessions/{id}` | — | `disconnect` |
 
-Use the asset ID to connect, then put the returned `sessionId` in the path. Lists return JSON arrays. Connect, screenshot and single-input endpoints return `sessionId`, `assetId`, `name`, `protocol`, `width`, `height`, `cursor` and a base64 PNG in `image`. Disconnect returns `{"disconnected":true,"revoked":true}`. If all three revocation attempts fail, `revoked` is false and the upstream token may remain usable until expiry.
+Use the asset ID to connect, then put the returned `sessionId` in the path. Lists return JSON arrays. Connect returns `sessionId`, `assetId`, `name`, `protocol`, `width`, `height`, `cursor` and, by default, a Base64 JPEG in `image`. Decode it according to `mimeType`. **PNG-only clients must request `"format": "png"` when connecting.** The separate screenshot and single-input endpoints still return PNG.
+
+Disconnect returns `{"disconnected":true,"revoked":true}`. If all three revocation attempts fail, `revoked` is false and the upstream token may remain usable until expiry.
 
 连接时传资产 ID，后续请求将返回的 `sessionId` 放在 URL 路径中。连接尺寸可选，宽 640–2560，高 480–1600，默认 1280 × 800。截图和输入可指定 `waitMs`（0–5000 毫秒，默认 300）。文本最长 2000 个字符，换行会按回车。
 
 `drag` 会分步移动指针，整个动作约需 330 毫秒。`waitMs` 从松开鼠标后开始计算。拖动窗口后可核对截图中的窗口位置，仅凭指针坐标无法确认窗口是否移动。
 
-鼠标坐标以返回的 PNG 左上角为原点。`action` 支持 `move`、`click`、`double_click`、`drag`、`up` 和 `down`。拖动需要终点 `to: {x, y}`，滚轮步数 `steps` 为 1–20，按钮 `button` 可选 `left`、`middle`、`right`。`cursor` 可能为 null，非空时包含 `x`、`y`、`source` 和 `shape`。`source: input` 表示最后发送的位置，`remote` 表示远端上报的位置。截图默认标注热点，远端未提供光标图像时绘制本地箭头。`showCursor: false` 隐藏叠加标记。
+鼠标坐标以完整屏幕左上角为原点。`action` 支持 `move`、`click`、`double_click`、`drag`、`up` 和 `down`。拖动需要终点 `to: {x, y}`，滚轮步数 `steps` 为 1–20，按钮 `button` 可选 `left`、`middle`、`right`。`cursor` 可能为 null，非空时包含 `x`、`y`、`source` 和 `shape`。`source: input` 表示最后发送的位置，`remote` 表示远端上报的位置。截图默认标注热点，远端未提供光标图像时绘制本地箭头。`showCursor: false` 隐藏叠加标记。
 
 ```sh
 base=https://remotex.example.com/api/control
 auth="Authorization: Bearer $JWT"
 curl -fsS -H "$auth" "$base/assets"
-id=$(curl -fsS -H "$auth" --json "{\"assetId\":\"$ASSET_ID\"}" "$base/sessions" | jq -r .sessionId)
+id=$(curl -fsS -H "$auth" --json "{\"assetId\":\"$ASSET_ID\",\"capture\":false}" "$base/sessions" | jq -r .sessionId)
 curl -fsS -H "$auth" --json '{"action":"move","x":230,"y":113}' "$base/sessions/$id/mouse" \
   | jq -r .image | base64 -d > hover.png
 curl -fsS -H "$auth" -X DELETE "$base/sessions/$id"
@@ -103,6 +105,23 @@ curl -fsS -H "$auth" -X DELETE "$base/sessions/$id"
 Each login supports eight remote connections and one operation at a time. Idle connections expire after 15 minutes or `SESSION_IDLE_TIMEOUT`, whichever is shorter. HTTP and MCP share up to 16 renderers. The container runs Chromium without its own sandbox by default. Use trusted targets and review the [renderer settings](mcp.md#渲染进程).
 
 参数错误返回 400，资产或会话不可用返回 404，同一登录并发操作返回 409，渲染器容量不足返回 503。请使用 HTTPS，不要将截图或令牌写入公开日志。
+
+### Initial image / 连接首图
+
+`POST /api/control/sessions` and MCP `connect` share the same options. Use `capture: false` to skip image encoding and transfer. The response omits `image`, `mimeType` and `region`. Request an image later with `computer` and `actions: []`.
+
+After the remote display reports its dimensions, connect waits `waitMs` (0–5000 ms, default 300) even with capture disabled. Setting this to zero can return before the desktop is ready for input.
+
+默认首图为全屏 JPEG，质量 85。需要无损截图可指定 `format: "png"`，也支持 `"webp"`。连接时可以使用下表的 `quality`、`region` 和 `showCursor`。区域必须在实际协商的屏幕内。截图会返回请求的 `region`，宽高和指针仍以完整屏幕为准。连接时不支持 `waitFor` 和 `timeoutMs`。
+
+```json
+{
+  "assetId": "<id>",
+  "format": "webp",
+  "quality": 75,
+  "region": {"x": 0, "y": 0, "width": 480, "height": 120}
+}
+```
 
 ### Batched input and observation / 批量操作和截图
 

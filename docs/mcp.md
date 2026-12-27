@@ -37,7 +37,7 @@ MCP 令牌独立于网页认证。使用密码、OIDC、代理 JWT 或关闭网�
 | 工具 | 用法 |
 | --- | --- |
 | `list_assets` | 取得允许访问的资产 ID、名称、分组、协议和凭据配置状态。 |
-| `connect` | 传入 `assetId`，可选 `width`、`height`，默认请求 1280 × 800。返回独立的 `sessionId`、实际尺寸和 PNG。 |
+| `connect` | 传入 `assetId`，可选 `width`、`height`，默认请求 1280 × 800。返回独立的 `sessionId`、实际尺寸和可选首图，默认 JPEG，质量 85。 |
 | `list_sessions` | 查看当前 MCP 客户端的连接和指针位置。 |
 | `computer` | AI 操作和截图的首选。每批最多 12 个动作，默认只返回最后一张 JPEG。支持只回执、自动等待、区域截图和 WebP、PNG。 |
 | `screenshot` | 传入 `sessionId` 获取全屏 PNG。设置 `showCursor: false` 可隐藏本地标记，画面自带的鼠标仍会保留。 |
@@ -46,7 +46,11 @@ MCP 令牌独立于网页认证。使用密码、OIDC、代理 JWT 或关闭网�
 | `type_text` | 传入 `sessionId` 和 `text`，最多 2000 个字符。换行会按回车。字符支持取决于远端键盘布局和协议。 |
 | `disconnect` | 传入 `sessionId` 断开连接并撤销 Guacamole 令牌。若三次请求均失败，返回 `revoked: false`，令牌可能仍然有效。 |
 
-先看 `connect` 返回的首图，后续复用同一个 `sessionId`。目标明确时直接用 `computer` 点击。需要看悬停提示时，先单独发送 `move`，核对提示和指针后再点击。只需查询已知指针位置时用 `list_sessions`，无需取图。
+首次操作陌生桌面时，直接查看 `connect` 返回的首图，后续复用同一个 `sessionId`。已知目标区域时可传 `region`。如果只需要建立连接，传 `{"assetId":"<id>","capture":false}` 跳过首图，稍后按需用 `computer` 的 `actions: []` 观察。即使跳过首图，连接也会在远端返回有效尺寸后默认等待 300 毫秒。把 `waitMs` 设为 0 时，远端可能还无法接收第一次输入。
+
+**兼容性提醒**　旧客户端如按 PNG 解码首图，请在 `connect` 中指定 `format: "png"`，或根据图片内容块的 `mimeType` 解码。详见[首图参数](api.md#initial-image--连接首图)。
+
+目标明确时直接用 `computer` 点击。需要看悬停提示时，先单独发送 `move`，核对提示和指针后再点击。只需查询已知指针位置时用 `list_sessions`，无需取图。
 
 单独调用 `mouse`、`press_key`、`type_text` 都会返回全屏 PNG，`waitMs` 控制截图前的等待时间，默认 300 毫秒，最多 5000 毫秒。
 

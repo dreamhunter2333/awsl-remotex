@@ -2,6 +2,11 @@
 
 All notable user-facing changes are recorded here. Versions follow the repository's `vMAJOR.MINOR.PATCH` tags.
 
+## v0.2.50 - 2026-12-27
+
+- HTTP `POST /api/control/sessions` and MCP `connect` now return a JPEG at quality 85 by default. Clients that require PNG must request `format: "png"`. Other clients can decode the image using `mimeType`.
+- Skip the first image with `capture: false` or request a region, WebP, custom quality or cursor visibility. The default 300 ms delay before the first input still applies. Interactive web sessions and standalone screenshot and input endpoints are unchanged.
+
 ## v0.2.49 - 2026-12-27
 
 - Help MCP clients decide when to batch predictable actions and use `capture: false` for intermediate batches. The updated guidance explains when to pause for a visual check and how to verify repeated drags.

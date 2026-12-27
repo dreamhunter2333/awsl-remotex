@@ -60,7 +60,7 @@ async function mcp(name, args) {
   const result = await client.callTool({ name, arguments: args })
   assert.ok(!result.isError, name + " " + result.content[0].text)
   const info = JSON.parse(result.content[0].text)
-  if (name === "computer") assert.equal(result.content.length, args.capture === false ? 1 : 2)
+  if (name === "computer" || name === "connect") assert.equal(result.content.length, args.capture === false ? 1 : 2)
   if (result.content[1]) info.image = result.content[1]
   return info
 }
@@ -113,14 +113,33 @@ async function connect(protocol, token) {
     password: protocol === "vnc" ? "fixture" : "fixture-password",
   }, token)
   assert.ok((await call("list_assets", {})).some(item => item.id === asset.id))
-  const { sessionId } = await call("connect", { assetId: asset.id, width: 960, height: 600 })
+  const { sessionId, image, mimeType } = await call("connect", { assetId: asset.id, width: 960, height: 600 })
+  assert.equal(mimeType, "image/jpeg")
+  assert.equal(image.mimeType, mimeType)
+  assert.equal(Buffer.from(image.data, "base64").readUInt16BE(), 0xffd8)
   assert.ok((await call("list_sessions", {})).some(item => item.sessionId === sessionId && item.assetId === asset.id))
   return { sessionId, assetId: asset.id }
 }
 
 async function reconnectRDP(assetId) {
-  for (let round = 1; round <= 3; round++) {
-    const { sessionId } = await call("connect", { assetId, width: 960, height: 600 })
+  const region = { x: 120, y: 80, width: 240, height: 60 }
+  const variants = [{ capture: false }, { format: "png", region, showCursor: false }, { format: "webp", quality: 70, waitMs: 400 }]
+  for (const [index, options] of variants.entries()) {
+    const round = index + 1
+    const first = await call("connect", { assetId, width: 960, height: 600, ...options })
+    const { sessionId } = first
+    if (options.capture === false) {
+      assert.equal(first.image, undefined)
+      assert.equal(first.mimeType, undefined)
+    } else if (options.format === "png") {
+      assert.equal(first.image.mimeType, "image/png")
+      assert.deepEqual(first.region, region)
+      const crop = PNG.sync.read(Buffer.from(first.image.data, "base64"))
+      assert.deepEqual([crop.width, crop.height, first.width, first.height], [240, 60, 960, 600])
+    } else {
+      assert.equal(first.image.mimeType, "image/webp")
+      assert.equal(Buffer.from(first.image.data, "base64").toString("ascii", 8, 12), "WEBP")
+    }
     const point = { x: 120 + round * 20, y: 198 }
     const { image } = await call("mouse", { sessionId, action: "move", ...point })
     await waitForRemote("rdp/pointer", point)
